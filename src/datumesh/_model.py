@@ -98,25 +98,48 @@ def _signature_structure(v: Any, path: str) -> None:
         fail("E_SCHEMA", "expected an object", _child(path, "args"))
     for name in _sorted(args):
         p = _child(_child(path, "args"), name)
-        require_object(args[name], p, ("type", "valid"), ("extent", "unit"))
-        require_string(args[name]["type"], _child(p, "type"), "type")
-        if "unit" in args[name]:
-            _units.check_unit_shape(args[name]["unit"], _child(p, "unit"))
-        if not isinstance(args[name]["valid"], bool):
+        decl = args[name]
+        require_object(decl, p, ("type", "valid"), ("extent", "unit") + ARG_OPTIONAL_SINCE_0_5_0)
+        require_string(decl["type"], _child(p, "type"), "type")
+        if "unit" in decl:
+            _units.check_unit_shape(decl["unit"], _child(p, "unit"))
+        if not isinstance(decl["valid"], bool):
             fail("E_SCHEMA", "valid must be a boolean", _child(p, "valid"))
-        if "extent" in args[name]:
-            _extent_structure(args[name]["extent"], _child(p, "extent"))
+        _declaration_structure_0_5_0(decl, p)
+        if "extent" in decl:
+            _extent_structure(decl["extent"], _child(p, "extent"))
     if "order" in v:
         _string_array_structure(v["order"], _child(path, "order"))
     returns = v["returns"]
     rp = _child(path, "returns")
     if isinstance(returns, dict):
-        require_object(returns, rp, ("type",), ("unit",))
+        require_object(returns, rp, ("type",), ("unit", "classes"))
         require_string(returns["type"], _child(rp, "type"), "type")
         if "unit" in returns:
             _units.check_unit_shape(returns["unit"], _child(rp, "unit"))
+        if "classes" in returns:
+            _string_array_structure(returns["classes"], _child(rp, "classes"))
     else:
         require_string(returns, rp, "returns")
+
+
+#: The members a declaration may have since spec-0.5.0 (7): ``classes``, ``default`` and ``key_normalisation``.
+ARG_OPTIONAL_SINCE_0_5_0 = ("classes", "default", "key_normalisation")
+
+
+def _declaration_structure_0_5_0(decl: Dict[str, Any], path: str) -> None:
+    """The shapes of spec-0.5.0's declaration members (7): ``classes`` an array of strings; ``default`` the string
+    ``"asof"``; ``key_normalisation`` a rule of 16.4 other than ``none`` (absent means ``none``, so ``"none"`` is
+    E_SCHEMA). Their types and places are checked as canonical form, after the structure of the whole."""
+    if "classes" in decl:
+        _string_array_structure(decl["classes"], _child(path, "classes"))
+    if "default" in decl and decl["default"] != "asof":
+        fail("E_SCHEMA", 'default is "asof", the only default', _child(path, "default"))
+    if "key_normalisation" in decl:
+        rule = decl["key_normalisation"]
+        if not isinstance(rule, str) or rule not in lx.KEY_RULES:
+            fail("E_SCHEMA", "key_normalisation is one of the rules of 16.4 other than none (absent is none)",
+                 _child(path, "key_normalisation"))
 
 
 # ---------------------------------------------------------------- step 3: canonical form
@@ -181,6 +204,15 @@ def _signature_canonical(v: Dict[str, Any], path: str) -> None:
             fail("E_CANON_UNIT", "only number arguments have a unit", _child(p, "unit"))
         if decl["valid"] and t not in lx.VALID_TIME_TYPES:
             fail("E_CANON_TYPE", "a valid-time argument must be a date, instant or string", p)
+        if "classes" in decl:
+            if t != "string":
+                fail("E_CANON_TYPE", "classes is for a string argument, which holds an object key", p)
+            _classes_canonical(decl["classes"], _child(p, "classes"))
+        if "default" in decl and (t not in ("date", "instant") or not decl["valid"]):
+            fail("E_CANON_TYPE", 'default "asof" is for a valid-time date or instant argument', _child(p, "default"))
+        if "key_normalisation" in decl and (t != "string" or "classes" in decl):
+            fail("E_CANON_TYPE", "key_normalisation is for a string argument without classes",
+                 _child(p, "key_normalisation"))
         if "extent" in decl:
             _extent_canonical(t, decl["extent"], _child(p, "extent"))
     if "order" in v:
@@ -200,11 +232,28 @@ def _signature_canonical(v: Dict[str, Any], path: str) -> None:
         t = returns["type"]
         if t not in lx.TYPES:
             fail("E_CANON_TYPE", f"unknown type {t!r}", _child(rp, "type"))
+        if "classes" in returns:  # spec-0.5.0: a returned object key (7, 16.6)
+            if t != "string":
+                fail("E_CANON_TYPE", "classes is for a string return, which is an object key", rp)
+            if "unit" in returns:
+                fail("E_CANON_UNIT", "a returned object key has no unit", _child(rp, "unit"))
+            _classes_canonical(returns["classes"], _child(rp, "classes"))
+            return
         if t != "number":
             fail("E_CANON_UNIT", f"a {t} return is written as the bare type name, without a unit", rp)
         if "unit" not in returns:
             fail("E_CANON_UNIT", "a number return declares its unit", rp)
         _units.check_unit(returns["unit"], args, _child(rp, "unit"))
+
+
+def _classes_canonical(v: List[str], path: str) -> None:
+    """A ``classes`` member (SPEC 7, spec-0.5.0): full class names (2.3), at least one, strictly ascending. Names
+    first (E_CANON_NAME), then the set (E_CANON_SET)."""
+    for i, name in enumerate(v):
+        lx.check_function_name(name, f"{path}[{i}]")
+    if not v:
+        fail("E_CANON_SET", "classes names at least one class", path)
+    _set_order(v, path)
 
 
 def _extent_canonical(t: str, ext: Any, path: str) -> None:

@@ -257,3 +257,33 @@ def check_typed_value(type_: str, value: Any, path_type: Optional[str], path_val
         check_blob(value, path_value)
     else:
         check_string(value, path_value)
+
+
+# ---------------------------------------------------------------- spec-0.5.0: unrooted hosts and loopback URLs
+
+#: The key normalisation rules of SPEC 16.4 (spec-0.5.0), a closed list in its order.
+KEY_NORMALISATIONS: Tuple[str, ...] = ("none", "upper_ascii", "nfc_strict", "arabic_skeleton", "hebrew_consonantal",
+                                       "greek_unaccented")
+#: The rules a declaration may name (7): every rule of 16.4 but ``none``, which is written by absence.
+KEY_RULES: Tuple[str, ...] = KEY_NORMALISATIONS[1:]
+
+
+_LOOPBACK_ORIGIN = re.compile(r"http://(?:127\.0\.0\.1|\[::1\]|localhost)(?::([1-9][0-9]{0,4}))?(?=/)")
+
+
+def is_unrooted_host(host: str) -> bool:
+    """SPEC 2.5 for a DNS name: its last label is ``invalid`` (and it has at least two labels). Never raises."""
+    return "." in host and host.rsplit(".", 1)[-1] == "invalid"
+
+
+def loopback_origin(url: str) -> Optional[str]:
+    """SPEC 9.6 (spec-0.5.0): the origin of a loopback URL, ``http://`` then exactly ``127.0.0.1``, ``[::1]`` or
+    ``localhost`` (lowercase), then optionally a port (1 to 65535, no leading zero), and then the ``/`` that
+    begins the path. Returns the text before that ``/``, or None when ``url`` is not of that form. The caller
+    checks the length (512 characters) and the printable ASCII of the rest."""
+    m = _LOOPBACK_ORIGIN.match(url)
+    if m is None:
+        return None
+    if m.group(1) is not None and int(m.group(1)) > 65535:
+        return None
+    return url[:m.end()]

@@ -37,6 +37,12 @@ follows the receipt's ``inputs`` through ``receipts`` and ``manifests`` with ``i
 from the ``env`` of the host of ``cell.ns``, and outputs ``entitled`` and ``reason`` from
 ``check_entitlement``.
 
+Since spec-0.5.0: a ``class`` vector runs through ``define_class`` (its ``env``: ``functions``, ``classes``,
+``definer``) and outputs ``flattened`` and ``class_hash``; a ``normalisation`` vector through
+``check_key_normalisation``; a ``key`` vector through ``parse_key`` (output ``decoded``); a ``describe`` vector
+through ``check_describe`` (its ``classes``; an invalid one's ``error`` is the code); a ``define`` vector through
+``check_define`` (output ``canonical`` and ``sha256``, the function hash). A ``mesh`` vector's ``describe`` endpoint and
+its loopback URLs run through ``resolve_mesh`` as before.
 The kinds ``formula``, ``formula-eval``, ``excel``, ``decimal`` (spec-0.4.0) and
 ``call`` (spec-0.4.2) are for implementations of the formula dialect, not verifier
 libraries: this library evaluates no
@@ -195,6 +201,22 @@ def run_vector(v: Dict[str, Any]) -> Dict[str, Any]:
                             r.update(receipt_hash=item.receipt_hash, trust=item.trust)
                         results.append(r)
                 out["results"] = results
+        elif kind == "class":  # spec-0.5.0: define with flattening (16.2); input the descriptor as written
+            env = v.get("env") or {}
+            res = datumesh.define_class(v["name"], v["input"], functions=env.get("functions") or [],
+                                        classes=env.get("classes") or [], definer=env["definer"])
+            out.update(flattened=res.canonical.decode("utf-8"), class_hash=res.class_hash)
+        elif kind == "normalisation":  # spec-0.5.0 (16.4): no output, an error when not canonical
+            datumesh.check_key_normalisation(v["rule"], v["text"])
+        elif kind == "key":  # spec-0.5.0 (16.5)
+            out.update(decoded=datumesh.parse_key(v["input"]))
+        elif kind == "describe":  # spec-0.5.0 (16.8): no output; the code of a failure
+            res = datumesh.check_describe(v["input"], v.get("classes") or {})
+            if not res.ok:
+                out["error"] = res.code
+        elif kind == "define":  # spec-0.5.0 (2.5): the function hash of a valid descriptor
+            res = datumesh.check_define(v["name"], v["input"])
+            out.update(canonical=res.canonical.decode("utf-8"), sha256=res.fn_hash)
         elif kind == "licence":  # spec-0.4.3
             res = datumesh.inherit_licence(v["licences"], v.get("declarations"), v["fn"], v["issued"],
                                            v["mesh_licence"])

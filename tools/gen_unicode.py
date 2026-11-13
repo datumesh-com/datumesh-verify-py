@@ -18,6 +18,7 @@ Tables written:
 - COMPOSE: primary composites and their two-code-point canonical
   decomposition (pairs the NFC composition step may join).
 - NFC_NO: code points that never occur in NFC text (NFC_Quick_Check=No).
+- SPACE_FORMAT (spec-0.5.0, 16.4 nfc_strict): code points of General_Category Cf, Zl, Zp or Zs.
 """
 
 from __future__ import annotations
@@ -62,10 +63,14 @@ def main() -> int:
     nfd: dict[int, str] = {}
     compose: dict[int, tuple[int, int]] = {}
     nfc_no: list[int] = []
+    space_format: list[int] = []
     for cp in range(0x110000):
         ch = chr(cp)
-        if unicodedata.category(ch) != "Cn":
+        category = unicodedata.category(ch)
+        if category != "Cn":
             assigned.append(cp)
+        if category in ("Cf", "Zl", "Zp", "Zs"):
+            space_format.append(cp)
         c = unicodedata.combining(ch)
         if c:
             ccc[cp] = c
@@ -124,6 +129,13 @@ def main() -> int:
     lines.append("# Code points with NFC_Quick_Check=No, as inclusive ranges.")
     lines.append("NFC_NO = (")
     for a, b in ranges(nfc_no):
+        lines.append(f"    (0x{a:04X}, 0x{b:04X}),")
+    lines.append(")")
+    lines.append("")
+    lines.append("# Format characters (Cf), line and paragraph separators (Zl, Zp) and space separators (Zs), as")
+    lines.append("# inclusive ranges (SPEC 16.4, nfc_strict).")
+    lines.append("SPACE_FORMAT = (")
+    for a, b in ranges(space_format):
         lines.append(f"    (0x{a:04X}, 0x{b:04X}),")
     lines.append(")")
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")

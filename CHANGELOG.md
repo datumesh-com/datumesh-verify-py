@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.0 (spec-0.5.0)
+
+Conforms to the Datumesh specification revision `spec-0.5.0` (spec commit `7bed002`, to be tagged): all 1426 vectors, 778 run and 648 skipped (the formula kinds `formula`, `formula-eval`, `excel`, `decimal` and `call`, which belong to implementations of the dialect). Additions only: no hash of a `spec-0.4.3` object changes (no descriptor, receipt, cell or key document), and every input that 0.4.3 accepted keeps its result.
+
+Compatibility (spec-0.5.0, section 14, the parts that apply to verifier libraries): clients on libraries before their spec-0.5.0 releases reject a loopback mesh document of an unrooted host (`E_MESH_DOC`), and a loopback `poll` or `next` (`E_ENVELOPE`); they do not know the codes `E_UNROOTED_INPUT` and `E_NAMESPACE_SUSPENDED`. They also reject function descriptors with `classes`, `default` or `key_normalisation` (`E_SCHEMA`), envelopes with `resolved` or `shadows`, with `E_SHORT_ID_AMBIGUOUS`, or with the faults `E_FORMULA_KEY` and `E_FORMULA_DISPATCH_KEY` (`E_ENVELOPE`), and the vector kinds `class`, `normalisation`, `key`, `describe` and `define`. Publishers should wait for their consumers to upgrade before serving loopback URLs, class descriptors or resolved calls.
+
+Added:
+
+- Loopback URLs for unrooted hosts (SPEC 9.6, 5.5, 5.6, 2.5): on an unrooted host (a name under `.invalid`) the mesh document's URLs, `bindings` included, may be `http://` on `127.0.0.1`, `[::1]` or `localhost`, with an optional port, all on one origin; a `pending` `poll` and a slice page's `next` may be loopback URLs only when the request names that unrooted mesh. Rooted hosts stay https-only. The `describe` endpoint (`MESH_ENDPOINTS["describe"]`).
+- Envelopes (SPEC 5.5, 16.7, 16.9): `resolved` (what a short call resolved, with the `lookup` resolution kind) and `shadows`, exposed as `EnvelopeResult.resolved` and `.shadows`; `not_covered` with `error` `E_NAMESPACE_SUSPENDED`; the faults `E_FORMULA_KEY` and `E_FORMULA_DISPATCH_KEY` (`FAULT_CODES`); `E_SHORT_ID_AMBIGUOUS` in a `bad_request`.
+- Codes (SPEC 10.2): the fourteen codes of the table after `E_FOREIGN_UNAVAILABLE`, in its order (`ERROR_CODES` has 63). None is a verification result.
+- Function descriptors (SPEC 7): `classes` on a `string` argument and on a `string` return, `default: "asof"` on a valid-time date or instant, and `key_normalisation` on a `string` argument (absent means `none`). No existing function hash changes.
+- Classes (SPEC 16.1, 16.2): `define_class(name, descriptor, *, functions, classes, definer) -> ClassDefinition` (flattening onto a parent, overrides, `final` and `open`, `lookup`, extents, interfaces, the owner check), `class_hash`, and the `class` kind of `canonicalize`.
+- Key normalisation (SPEC 16.4): `check_key_normalisation(rule, text)` and `KEY_NORMALISATIONS`, the closed list.
+- Object keys (SPEC 16.5, 16.8): `parse_key`, `format_key`, `object_json`, `object_id` and `short_id`.
+- Describe answers (SPEC 16.8): `check_describe(answer, classes) -> DescribeResult`, checked against the classes the caller holds.
+- Define's check of a function (SPEC 2.5): `check_define(name, descriptor) -> FunctionDefinition`, with `E_UNROOTED_INPUT`.
+- Unicode (16.4): the package's tables give the format characters, line and paragraph separators and space separators of `nfc_strict` (`tools/gen_unicode.py` writes them; `_ucd15.py` is regenerated).
+- Conformance runner: the kinds `class`, `normalisation`, `key`, `describe` and `define`.
+
+Changed:
+
+- `ERROR_CODES` (63), `FAULT_CODES` (8), `SPEC_VERSION` (`spec-0.5.0`), `__version__` (`0.5.0`).
+
+Earlier versions: see the git history and `DEFECTS.md`.
+
 ## 0.4.3 (spec-0.4.3)
 
 Conforms to the Datumesh specification revision `spec-0.4.3` (spec commit `99123b2`): all 1236 vectors, 651 run and 585 skipped (the formula evaluator kinds `formula`, `formula-eval`, `excel`, `decimal` and `call`). Additions only: every 0.4.2 call behaves as before on every input 0.4.2 accepted.

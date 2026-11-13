@@ -16,30 +16,47 @@ from ._json import jcs_bytes, number_tree, numbers_of, parse_json
 from ._keys import _Source, key_sources
 from ._verify import _signed
 
+#: spec-0.5.0 (16.7): the kinds of a ``resolved`` resolution (5.5).
+RESOLUTION_KINDS: Tuple[str, ...] = ("alias", "default", "lookup", "method")
+#: spec-0.5.0 (5.5): the members that carry what a short call resolved and which class a name shadows; allowed
+#: on the outcomes that answer with a cell or refuse it, not on rate_limited, bad_request or pending.
+SHORT_CALL_MEMBERS: Tuple[str, ...] = ("resolved", "shadows")
+
 #: outcome -> (HTTP statuses, required members, optional members), SPEC 5.5.
 OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
-    "ok": (range(200, 201), ("receipt", "trust"), ("superseded_by", "reason", "fn_hash")),
-    "stale": (range(200, 201), ("receipt", "trust", "age_seconds"), ("superseded_by", "reason", "fn_hash")),
-    "not_covered": (range(404, 405), (), ("fault", "error", "fn_hash")),
-    "unlicensed": (range(403, 404), (), ("fn_hash",)),
-    "payment_required": (range(402, 403), ("quote",), ("fn_hash",)),
+    "ok": (range(200, 201), ("receipt", "trust"),
+           ("superseded_by", "reason", "fn_hash") + SHORT_CALL_MEMBERS),
+    "stale": (range(200, 201), ("receipt", "trust", "age_seconds"),
+              ("superseded_by", "reason", "fn_hash") + SHORT_CALL_MEMBERS),
+    "not_covered": (range(404, 405), (), ("fault", "error", "fn_hash") + SHORT_CALL_MEMBERS),
+    "unlicensed": (range(403, 404), (), ("fn_hash",) + SHORT_CALL_MEMBERS),
+    "payment_required": (range(402, 403), ("quote",), ("fn_hash",) + SHORT_CALL_MEMBERS),
     "rate_limited": (range(429, 430), ("retry_after_seconds",), ("fn_hash",)),
     "bad_request": (range(400, 401), ("error",), ("fn_hash",)),
-    "error": (range(500, 600), ("error",), ("detail", "fn_hash")),  # detail: spec-0.4.3
+    "error": (range(500, 600), ("error",), ("detail", "fn_hash") + SHORT_CALL_MEMBERS),  # detail: spec-0.4.3
     "pending": (range(202, 203), ("estimate_seconds", "job", "poll", "request"), ()),  # spec-0.4.1
 }
 #: A page of the slice endpoint (SPEC 5.6, spec-0.4.2): an ``ok`` with these members instead.
-PAGE_MEMBERS: Tuple[Tuple[str, ...], Tuple[str, ...]] = (("members", "slice"), ("next", "fn_hash"))
+PAGE_MEMBERS: Tuple[Tuple[str, ...], Tuple[str, ...]] = (("members", "slice"),
+                                                         ("next", "fn_hash") + SHORT_CALL_MEMBERS)
 #: Codes a bad_request may carry: the codes parse can raise (SPEC 5.4, 5.5), E_CANON_HEX (a pin) and
-#: E_SLICE_AT_CELL since spec-0.4.2. E_JOB_UNKNOWN too, bound to a job URL in step 5.
+#: E_SLICE_AT_CELL since spec-0.4.2, and E_SHORT_ID_AMBIGUOUS since spec-0.5.0 (16.8). E_JOB_UNKNOWN too, bound
+#: to a job URL in step 5.
 BAD_REQUEST_CODES = frozenset((
     "E_PARSE_URI", "E_CANON_NAME", "E_CANON_ARG_NAME", "E_CANON_ARG_DUPLICATE", "E_CANON_ARG_ORDER",
     "E_CANON_PERCENT", "E_CANON_TYPE", "E_CANON_NUMBER", "E_CANON_DATE", "E_CANON_INSTANT", "E_CANON_STRING",
-    "E_CANON_BLOB", "E_CANON_LIMIT", "E_ARG_UNKNOWN", "E_ARG_MISSING", "E_CANON_HEX", "E_SLICE_AT_CELL"))
-#: Codes an error may carry: every code of SPEC 10.2 but E_ENVELOPE, which is a client's, and the request
-#: codes E_JOB_UNKNOWN (spec-0.4.1), E_SLICE_AT_CELL and E_NAME_UNBOUND (spec-0.4.2).
+    "E_CANON_BLOB", "E_CANON_LIMIT", "E_ARG_UNKNOWN", "E_ARG_MISSING", "E_CANON_HEX", "E_SLICE_AT_CELL",
+    "E_SHORT_ID_AMBIGUOUS"))
+#: Codes an error may carry: every code of SPEC 10.2 but E_ENVELOPE and E_DESCRIBE (client codes), the request
+#: codes E_JOB_UNKNOWN (spec-0.4.1), E_SLICE_AT_CELL and E_NAME_UNBOUND (spec-0.4.2), the define and write codes
+#: E_UNROOTED_INPUT and E_NAMESPACE_SUSPENDED and E_SHORT_ID_AMBIGUOUS (spec-0.5.0: a bad_request's code).
 ERROR_OUTCOME_CODES = frozenset(c for c in ERROR_CODES
-                                if c not in ("E_ENVELOPE", "E_JOB_UNKNOWN", "E_SLICE_AT_CELL", "E_NAME_UNBOUND"))
+                                if c not in ("E_ENVELOPE", "E_DESCRIBE", "E_JOB_UNKNOWN", "E_SLICE_AT_CELL",
+                                             "E_NAME_UNBOUND", "E_UNROOTED_INPUT", "E_NAMESPACE_SUSPENDED",
+                                             "E_SHORT_ID_AMBIGUOUS"))
+#: The codes a not_covered envelope may carry as ``error`` (5.5): E_NAME_UNBOUND, and since spec-0.5.0 the
+#: E_NAMESPACE_SUSPENDED of a refused cross-mesh import (9.9).
+NOT_COVERED_CODES = frozenset(("E_NAME_UNBOUND", "E_NAMESPACE_SUSPENDED"))
 #: The outcomes that refuse a whole batch (SPEC 5.7).
 REFUSALS = ("unlicensed", "payment_required", "rate_limited", "bad_request", "error")
 _INTEGER = re.compile(r"0|[1-9][0-9]*")
@@ -106,6 +123,8 @@ class EnvelopeResult:
     members: Tuple[MemberResult, ...] = ()
     next: Optional[str] = None
     error_detail: Optional[str] = None
+    resolved: Optional[Dict[str, Any]] = None
+    shadows: Optional[Dict[str, Any]] = None
 
 
 @dataclass(frozen=True)
@@ -189,7 +208,74 @@ def _url_host(v: Any, limit: int, name: str, path: str) -> str:
     return host
 
 
-def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, member: bool = False) -> Dict[str, Any]:
+def _service_url(v: Any, limit: int, name: str, path: str, mesh: Optional[str]) -> Optional[str]:
+    """A ``poll`` or ``next`` (SPEC 5.5, 5.6): https on a DNS name, then a path; since spec-0.5.0 also a loopback
+    URL (9.6), and only when the request names an unrooted mesh (``mesh``). Returns the host of an https URL, or
+    None for a loopback one."""
+    if isinstance(v, str) and v.startswith("http://"):
+        if mesh is None or not lx.is_unrooted_host(mesh):
+            _bad(f"{name} is a loopback URL only when the request names an unrooted mesh", path)
+        origin = lx.loopback_origin(v)
+        if origin is None or len(v) > limit or not _URL_REST.fullmatch(v[7:]):
+            _bad(f"{name} is a loopback URL (http://127.0.0.1, [::1] or localhost) at most {limit} characters", path)
+        return None
+    return _url_host(v, limit, name, path)
+
+
+def _shape_resolved(v: Any, path: str) -> None:
+    """``resolved`` (SPEC 5.5, 16.7, spec-0.5.0): exactly ``call`` (a non-empty string), ``resolutions`` (an array of
+    ``{from, kind, to}``, a ``lookup`` also ``asof``) and optionally ``aliases_tx`` (an instant)."""
+    if not isinstance(v, dict) or not {"call", "resolutions"} <= set(v) <= {"call", "resolutions", "aliases_tx"}:
+        _bad("resolved has exactly call, resolutions and optionally aliases_tx", path)
+    if not isinstance(v["call"], str) or v["call"] == "":
+        _bad("resolved.call is a non-empty string: the full canonical call", f"{path}.call")
+    if not isinstance(v["resolutions"], list):
+        _bad("resolved.resolutions is an array", f"{path}.resolutions")
+    for i, r in enumerate(v["resolutions"]):
+        rp = f"{path}.resolutions[{i}]"
+        if not isinstance(r, dict):
+            _bad("a resolution is an object", rp)
+        is_lookup = r.get("kind") == "lookup"
+        allowed = {"from", "kind", "to"} | ({"asof"} if is_lookup else set())
+        if set(r) != allowed:
+            _bad("a resolution has exactly from, kind and to, and asof when it is a lookup", rp)
+        for k in ("from", "kind", "to"):
+            if not isinstance(r[k], str):
+                _bad(f"resolution {k} is a string", f"{rp}.{k}")
+        if r["kind"] not in RESOLUTION_KINDS:
+            _bad(f"resolution kind is one of {', '.join(RESOLUTION_KINDS)}", f"{rp}.kind")
+        if is_lookup:
+            try:
+                if not isinstance(r["asof"], str):
+                    raise DatumeshError("E_CANON_INSTANT", "not a string")
+                lx.check_instant(r["asof"], None)
+            except DatumeshError:
+                _bad("a lookup resolution's asof is an instant", f"{rp}.asof")
+    if "aliases_tx" in v:
+        try:
+            if not isinstance(v["aliases_tx"], str):
+                raise DatumeshError("E_CANON_INSTANT", "not a string")
+            lx.check_instant(v["aliases_tx"], None)
+        except DatumeshError:
+            _bad("resolved.aliases_tx is an instant", f"{path}.aliases_tx")
+
+
+def _shape_shadows(v: Any, path: str) -> None:
+    """``shadows`` (SPEC 16.9, spec-0.5.0): exactly ``class`` (a full class name) and ``reference`` (a class hash)."""
+    if not isinstance(v, dict) or set(v) != {"class", "reference"}:
+        _bad("shadows has exactly class and reference", path)
+    try:
+        if not isinstance(v["class"], str):
+            raise DatumeshError("E_CANON_NAME", "not a string")
+        lx.check_function_name(v["class"], None)
+    except DatumeshError:
+        _bad("shadows.class is a full class name", f"{path}.class")
+    if not isinstance(v["reference"], str) or not _HEX64.fullmatch(v["reference"]):
+        _bad("shadows.reference is a class hash: 64 lowercase hex digits", f"{path}.reference")
+
+
+def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, member: bool = False,
+             mesh: Optional[str] = None) -> Dict[str, Any]:
     """Step 2: the members against the table and rules of SPEC 5.5 (and 5.6 at the slice endpoint, where
     ``ok`` is a page; ``member``: a page's member, an ``ok`` or ``stale`` envelope). ``numbers`` holds the
     source text of the top-level members that are JSON numbers."""
@@ -232,7 +318,7 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
             if outcome == "bad_request":
                 allowed_codes = BAD_REQUEST_CODES | {"E_JOB_UNKNOWN"}
             elif outcome == "not_covered":
-                allowed_codes = frozenset(("E_NAME_UNBOUND",))
+                allowed_codes = NOT_COVERED_CODES
             else:
                 allowed_codes = ERROR_OUTCOME_CODES
             if not isinstance(v, str) or v not in allowed_codes:
@@ -244,11 +330,15 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
             if not isinstance(v, str) or not JOB.fullmatch(v):
                 _bad("job is 32 to 64 lowercase hex digits", p)
         elif name == "poll":
-            _url_host(v, LIMIT_POLL, "poll", p)
+            _service_url(v, LIMIT_POLL, "poll", p, mesh)
             if not v.endswith("/jobs/" + str(env.get("job"))):
                 _bad("poll ends /jobs/<job> with this envelope's job", p)
         elif name == "next":
-            _url_host(v, LIMIT_NEXT, "next", p)
+            _service_url(v, LIMIT_NEXT, "next", p, mesh)
+        elif name == "resolved":
+            _shape_resolved(v, p)
+        elif name == "shadows":
+            _shape_shadows(v, p)
         elif name == "request":
             _echoed_request(v, p)
         elif name == "fault":
@@ -394,7 +484,7 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
                   path: str = "$", outcomes: Optional[Tuple[str, ...]] = None) -> EnvelopeResult:
     """Steps 2-6 of SPEC 5.5 (and 5.6 at the slice endpoint) on a parsed envelope. Raises DatumeshError."""
     at_slice = req.kind == "slice"
-    env = _members(env_v, numbers_of(tree), path, at_slice)
+    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh)
     outcome = env["outcome"]
     page = at_slice and outcome == "ok"
     if page and not isinstance(env["members"], list):
@@ -421,7 +511,8 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
                  "requested, and equal)", f"{path}.request")
         if req.job is not None and env["job"] != req.job:
             _bad("the pending envelope is for another job than the one polled", f"{path}.job")
-    if outcome == "pending" and req.mesh is not None and _url_host(env["poll"], LIMIT_POLL, "poll", "") != req.mesh:
+    if outcome == "pending" and req.mesh is not None and env["poll"].startswith("https://") \
+            and _url_host(env["poll"], LIMIT_POLL, "poll", "") != req.mesh:
         _bad("poll is on another host than the mesh asked", f"{path}.poll")
     trust: Optional[str] = None
     h: Optional[str] = None
@@ -456,7 +547,8 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
         return EnvelopeResult(True, "OK", outcome, None, None, detail, None, None, env["job"],
                               int(numbers_of(tree)["estimate_seconds"]), env["poll"])
     return EnvelopeResult(True, "OK", outcome, trust, h, detail, None, fault, None, None, None, env.get("fn_hash"),
-                          error, members, env.get("next"), env.get("detail"))
+                          error, members, env.get("next"), env.get("detail"),
+                          resolved=env.get("resolved"), shadows=env.get("shadows"))
 
 
 def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], req: _Request,
@@ -473,7 +565,8 @@ def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], re
     slice_hash = sl["cell"]["fn_hash"] if _model.is_version_slice(sl) else sl["fn_hash"]
     if "fn_hash" in env and env["fn_hash"] != slice_hash:
         _bad("fn_hash echoes another function than the slice's", f"{path}.fn_hash")
-    if "next" in env and req.mesh is not None and _url_host(env["next"], LIMIT_NEXT, "next", "") != req.mesh:
+    if "next" in env and req.mesh is not None and env["next"].startswith("https://") \
+            and _url_host(env["next"], LIMIT_NEXT, "next", "") != req.mesh:
         _bad("next is on another host than the mesh asked", f"{path}.next")
     previous: Optional[Tuple[Any, ...]] = None
     if req.after is not None:
@@ -485,7 +578,7 @@ def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], re
     for i, m in enumerate(env["members"]):
         mp = f"{path}.members[{i}]"
         mt = trees[i] if isinstance(trees, list) and i < len(trees) else None
-        _members(m, numbers_of(mt), mp, True, member=True)
+        _members(m, numbers_of(mt), mp, True, member=True, mesh=req.mesh)
         r, h = _verify_receipt(m["receipt"], sources, f"{mp}.receipt")
         why = _model.member_of(sl, r)
         if why is not None:

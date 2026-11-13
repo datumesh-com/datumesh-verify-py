@@ -1272,3 +1272,84 @@ cases it can express (`decimal` is `E_CANON_TYPE`, `blob` types the value as a b
 
 **Proposed wording (5.4).** "... `parse` reads only each argument's `type` from it; a value whose
 declared type is not one of the six is `E_CANON_TYPE`."
+
+## DEF-39. 5.5 and 16.8: which codes an `error` envelope may carry
+
+**Problem.** 5.5 admits in an `error` envelope "any code in 10.2" but the define and write codes and the request
+codes, which leaves in: `E_SHORT_ID_AMBIGUOUS` (a bad_request's code, 16.8; the vector
+`invalid/envelope-short-id-in-error` expects `E_ENVELOPE`), `E_DESCRIBE` (a client's code, 10.2, as `E_ENVELOPE` is),
+and the class and key codes, which an object reader raises (16.2, 16.4, 16.5). The text does not say which of these
+a mesh answers in an `error` envelope.
+
+**Resolution (this library, spec-0.5.0).** `E_SHORT_ID_AMBIGUOUS` only in `bad_request`; `E_DESCRIBE` in no envelope
+(a client's code); the class and key codes are admitted in `error`, as the literal text says, since no vector pins
+them.
+
+**Proposed wording (5.5).** "For `error`, any code of 10.2 except `E_ENVELOPE` and `E_DESCRIBE` (client codes), the
+request codes, the define and write codes, and `E_SHORT_ID_AMBIGUOUS` (a `bad_request` code)."
+
+## DEF-40. 5.8 says `E_KEY_NORMALISATION` is answered `bad_request`; 5.5 does not list it
+
+**Problem.** 5.8 says a call whose string is not canonical under its key's or argument's rule is "answered
+`bad_request`". The `bad_request` codes of 5.5 do not include `E_KEY_NORMALISATION`, nor `E_KEY_ENCODING`, so a
+`bad_request` carrying them is `E_ENVELOPE` by the table. (The reference rejects both there, as the notes say.)
+
+**Resolution (this library).** As 5.5's table: `E_KEY_NORMALISATION` in a `bad_request` is `E_ENVELOPE`.
+
+**Proposed wording (5.5).** Add `E_KEY_NORMALISATION` to the `bad_request` codes, or change 5.8 to say the mesh
+answers it with the codes of 5.5.
+
+## DEF-41. 16.4: `none` is "any string (3.5)", but 3.5 requires NFC and no controls
+
+**Problem.** The table of 16.4 says `none` is canonical for "any string (3.5)"; 3.5 forbids controls and non-NFC text,
+and the other rules reject the empty string and non-NFC text. Read literally, `none` rejects what 3.5 rejects.
+
+**Resolution (this library, pinned by the tests).** `none` accepts every string, the empty string and non-NFC text
+included; the other rules reject both.
+
+**Proposed wording (16.4).** "`none` accepts any string, whatever 3.5 says of its characters: a key under `none` is
+not repaired and not checked for NFC or controls."
+
+## DEF-42. 16.1 and 16.2: an extent function's keys carry only the key types
+
+**Problem.** 16.1 says an `extent` function takes "exactly the class keys, in class order". The class vectors give
+`exists` and `keys` functions whose key arguments carry no `key_normalisation`, while the keys carry `upper_ascii`.
+D92 puts the rule on method functions only (16.2 step 6).
+
+**Resolution (this library).** An extent function must take the class's keys, in class order, of the class's types
+and return a boolean; it need not carry the key rules.
+
+**Proposed wording (16.1).** "... functions taking exactly the class keys, in class order, of their types (the rules
+of 16.4 are the methods' only, D92), and returning a boolean."
+
+## DEF-43. 16.2 step 8: which functions define needs for an interface
+
+**Problem.** 16.2 step 8 compares each interface method with the class's method "once the class keys are taken away",
+which needs the interface's method functions, as step 6 needs the class's. The text does not say define takes them.
+
+**Resolution (this library).** The interface's method functions are supplied among the functions of `define`; without
+one the failure is `E_CLASS_INTERFACE`.
+
+**Proposed wording (16.2 step 8).** "... the interface's method functions are given to define as the methods' are."
+
+## DEF-44. 16.5: a class-typed key inside the object JSON
+
+**Problem.** 16.5 says an object's JSON holds "typed scalars" as the keys' values, and a class-typed key travels as its
+key encoding. The object JSON of an object with a class-typed key is not defined.
+
+**Resolution (this library).** The nested object is written in the object JSON as the decoded object
+(`{"class", "keys"}`), recursively; no vector pins it and no hash of a stored object depends on it (an object is never
+stored).
+
+**Proposed wording (16.5).** "Within the object JSON, a class-typed key's value is the nested object
+`{"class": ..., "keys": {...}}`, written as the object JSON of an object."
+
+## DEF-45. 7: the code of an empty `classes`
+
+**Problem.** 7 says `classes` is "at least one", with `E_CANON_NAME` for a name and `E_CANON_SET` for the set. An empty
+array breaks neither rule as written.
+
+**Resolution (this library).** `E_CANON_SET` (a set of no classes is not a set of at least one).
+
+**Proposed wording (7).** "... an array of full class names, ascending and unique, of at least one (`E_CANON_SET`
+when empty)."

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import NoReturn, Optional
 
-#: Every error code SPEC.md 10.2 defines, in the order of its table. Two, ``E_EVAL_UNAVAILABLE`` and
+#: Every error code SPEC.md 10.2 defines, in the order of its table. The fourteen after ``E_FOREIGN_UNAVAILABLE``
+#: were added by spec-0.5.0: define and write codes, class codes, key codes, ``E_SHORT_ID_AMBIGUOUS`` and
+#: ``E_DESCRIBE``. None of them is a verification result. Two, ``E_EVAL_UNAVAILABLE`` and
 #: ``E_INPUT_SUPERSEDED``, are not failures: :func:`verify` reports them with success (SPEC 10.1 step 7.6).
 #: The last five (spec-0.4.1, spec-0.4.2 and spec-0.4.3) are not verification results: ``E_JOB_UNKNOWN``,
 #: ``E_SLICE_AT_CELL`` and ``E_NAME_UNBOUND`` are a mesh's answers about a request, in an envelope (5.5),
@@ -60,6 +62,20 @@ ERROR_CODES: tuple[str, ...] = (
     "E_SLICE_AT_CELL",
     "E_NAME_UNBOUND",
     "E_FOREIGN_UNAVAILABLE",
+    "E_UNROOTED_INPUT",
+    "E_NAMESPACE_SUSPENDED",
+    "E_CLASS_MEMBER",
+    "E_CLASS_PARENT",
+    "E_CLASS_INHERIT",
+    "E_CLASS_OVERRIDE",
+    "E_CLASS_FINAL",
+    "E_CLASS_METHOD",
+    "E_CLASS_INTERFACE",
+    "E_CLASS_OWNER",
+    "E_KEY_NORMALISATION",
+    "E_KEY_ENCODING",
+    "E_SHORT_ID_AMBIGUOUS",
+    "E_DESCRIBE",
 )
 
 
@@ -69,7 +85,8 @@ SUCCESS_CODES: tuple[str, ...] = ("E_EVAL_UNAVAILABLE", "E_INPUT_SUPERSEDED")
 #: The formula evaluation faults a ``not_covered`` envelope may carry as ``fault`` (SPEC 5.5, 15.11). They
 #: are not verification codes: no :class:`DatumeshError` has one.
 FAULT_CODES: tuple[str, ...] = ("E_FORMULA_DIV_ZERO", "E_FORMULA_DOMAIN", "E_FORMULA_RANGE", "E_FORMULA_EMPTY",
-                                "E_FORMULA_ABSENT", "E_FORMULA_FUTURE")
+                                "E_FORMULA_ABSENT", "E_FORMULA_FUTURE", "E_FORMULA_KEY",
+                                "E_FORMULA_DISPATCH_KEY")
 
 
 #: The ``detail`` an ``error`` envelope carries with ``E_FOREIGN_UNAVAILABLE``, and only with it (SPEC 5.5,

@@ -1,15 +1,18 @@
 """datumesh: verify Datumesh receipts (signed answers for addressable data cells).
 
-Implements the Datumesh protocol specification, revision ``spec-0.4.3``
+Implements the Datumesh protocol specification, revision ``spec-0.5.0``
 (https://github.com/datumesh-com/datumesh-spec), as a verifier library: RFC 8785
 canonical JSON, SHA-256 hashes, Ed25519 receipt signatures, blob content, units,
-cell URIs (pins included), response envelopes, slice pages and batches, key
-documents, and slice-as-lineage (slice entries,
-slice objects and manifests), and, separately from verification, cross-mesh
-resolution of a host's mesh document (:func:`resolve_mesh`), and since spec-0.4.3 the
-publisher's ``declarations`` in key documents, licence inheritance (:func:`inherit_licence`), the
+cell URIs (pins included), response envelopes (with what a short call resolved and
+which class a name shadows), slice pages and batches, key documents, and slice-as-lineage
+(slice entries, slice objects and manifests), and, separately from verification, cross-mesh
+resolution of a host's mesh document (:func:`resolve_mesh`, with loopback URLs for an unrooted
+host), the publisher's ``declarations`` in key documents, licence inheritance (:func:`inherit_licence`), the
 licence entitlement check (:func:`check_entitlement`) and unrooted namespaces
-(:func:`is_unrooted`). It evaluates no
+(:func:`is_unrooted`). Since spec-0.5.0 also the checks of classes (:func:`define_class`,
+:func:`class_hash`), key normalisation (:func:`check_key_normalisation`), object keys
+(:func:`parse_key`, :func:`object_id`, :func:`short_id`), describe answers (:func:`check_describe`) and
+define's check of a function (:func:`check_define`). It evaluates no
 function, formulas included: the evaluated value comes from the caller. Only
 :func:`fetch_keys` touches the network.
 """
@@ -19,20 +22,25 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Dict, Optional
 
-from . import _model, _units
-from ._envelope import TRUST, BatchResult, EnvelopeResult, MemberResult, check_batch, check_envelope
+from . import _classes, _lexical, _model, _units
+from ._classes import ClassDefinition, class_hash, define_class
+from ._define import FunctionDefinition, check_define
+from ._describe import DescribeResult, check_describe
+from ._envelope import RESOLUTION_KINDS, TRUST, BatchResult, EnvelopeResult, MemberResult, check_batch, check_envelope
 from ._errors import ERROR_CODES, FAULT_CODES, FOREIGN_DETAILS, SUCCESS_CODES, DatumeshError, fail
 from ._json import jcs_bytes
 from ._keys import Declaration, Key, KeysResult, fetch_keys, key_id, keys_from_response
 from ._licence import (ATTRIBUTION, ENTITLED_REASONS, PUBLIC_DOMAIN, REASONS, SHARE_ALIKE, EntitlementResult,
                        LicenceResult, check_entitlement, inherit_licence, input_licences, is_unrooted, licence_tier)
 from ._mesh import MESH_ENDPOINTS, MESH_WELL_KNOWN_PATH, MeshResult, resolve_mesh
+from ._normalisation import check_key_normalisation
+from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.4.3"
+__version__ = "0.5.0"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.4.3"
+SPEC_VERSION = "spec-0.5.0"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.
@@ -40,12 +48,31 @@ CURRENCIES = _units.CURRENCIES
 
 #: The kinds :func:`canonicalize` takes. ``slice`` (a slice object, SPEC 4.4) and ``manifest`` (SPEC 15.13)
 #: are new in spec-0.4.0 and are never inferred.
-KINDS = ("scalar", "cell", "ref", "function", "receipt", "slice", "manifest")
+KINDS = ("scalar", "cell", "ref", "function", "receipt", "slice", "manifest", "class")
+#: The key normalisation rules of 16.4, in their order (spec-0.5.0): a closed list.
+KEY_NORMALISATIONS = _lexical.KEY_NORMALISATIONS
+
+_model.VALIDATORS["class"] = _classes.validate_class
 
 __all__ = [
     "SPEC_VERSION",
     "ATTRIBUTION",
+    "ClassDefinition",
     "Declaration",
+    "DescribeResult",
+    "FunctionDefinition",
+    "KEY_NORMALISATIONS",
+    "RESOLUTION_KINDS",
+    "check_define",
+    "check_describe",
+    "check_key_normalisation",
+    "class_hash",
+    "define_class",
+    "format_key",
+    "object_id",
+    "object_json",
+    "parse_key",
+    "short_id",
     "ENTITLED_REASONS",
     "EntitlementResult",
     "FOREIGN_DETAILS",

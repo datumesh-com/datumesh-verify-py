@@ -55,6 +55,17 @@ _NFC_MAYBE.update(range(_V_BASE, _V_BASE + _V_COUNT))
 _NFC_MAYBE.update(range(_T_BASE + 1, _T_BASE + _T_COUNT))
 
 
+_SPACE_FORMAT_STARTS = [a for a, _ in _ucd15.SPACE_FORMAT]
+_SPACE_FORMAT_ENDS = [b for _, b in _ucd15.SPACE_FORMAT]
+
+
+def is_space_or_format(cp: int) -> bool:
+    """True for a format character (Cf), a line or paragraph separator (Zl, Zp) or a space separator (Zs), under
+    Unicode 15.1 (spec-0.5.0, 16.4 ``nfc_strict``)."""
+    i = bisect_right(_SPACE_FORMAT_STARTS, cp) - 1
+    return i >= 0 and cp <= _SPACE_FORMAT_ENDS[i]
+
+
 def is_assigned(cp: int) -> bool:
     """True when ``cp`` has General_Category other than Cn in Unicode 15.1."""
     i = bisect_right(_ASSIGNED_STARTS, cp) - 1

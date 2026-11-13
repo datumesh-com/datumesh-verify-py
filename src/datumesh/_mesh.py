@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
 
+from . import _lexical as lx
 from ._errors import DatumeshError
 from ._json import parse_json
 from ._keys import KeysResult, validate_key_document
@@ -29,6 +30,7 @@ MESH_ENDPOINTS: Dict[str, Tuple[Tuple[str, ...], bool]] = {
     "slice": (("cell",), False),
     "verify": ((), False),
     "versions": (("cell",), False),  # spec-0.4.2
+    "describe": (("id",), False),  # spec-0.5.0
 }
 
 LIMIT_URL = 512
@@ -83,19 +85,29 @@ def _parse(body: Any, code: str, what: str) -> Any:
         raise _Fail(code, f"the {what} is not strict JSON ({e.code})") from None
 
 
-def _url_on_host(v: Any, host: str, name: str) -> str:
-    """The licence URL rule (``https://`` and printable ASCII, at most 512 characters) on this host: the
-    authority is exactly ``host``, followed by a path."""
-    if not isinstance(v, str) or len(v) > LIMIT_URL or not v.startswith("https://") \
-            or not _URL_REST.fullmatch(v[8:]):
-        raise _Fail("E_MESH_DOC", f"{name} is https:// followed by printable ASCII, at most {LIMIT_URL} characters")
-    if not v.startswith(f"https://{host}/"):
-        raise _Fail("E_MESH_DOC", f"{name} is a URL on this host ({host}), with a path")
-    return v
+def _url_on_host(v: Any, host: str, name: str, unrooted: bool) -> Tuple[str, str]:
+    """A URL of the mesh document, as ``(origin, url)``. On a rooted host: the licence URL rule (``https://`` and
+    printable ASCII, at most 512 characters) with the authority exactly ``host``, followed by a path. On an
+    unrooted host (since spec-0.5.0) also a loopback URL (9.6): ``http://`` on 127.0.0.1, [::1] or localhost,
+    with an optional port, then a path."""
+    if not isinstance(v, str) or len(v) > LIMIT_URL:
+        raise _Fail("E_MESH_DOC", f"{name} is a URL of printable ASCII, at most {LIMIT_URL} characters")
+    if v.startswith("https://"):
+        if not _URL_REST.fullmatch(v[8:]):
+            raise _Fail("E_MESH_DOC", f"{name} is https:// followed by printable ASCII, at most {LIMIT_URL} characters")
+        if not v.startswith(f"https://{host}/"):
+            raise _Fail("E_MESH_DOC", f"{name} is a URL on this host ({host}), with a path")
+        return f"https://{host}", v
+    if unrooted and v.startswith("http://"):
+        origin = lx.loopback_origin(v)
+        if origin is not None and _URL_REST.fullmatch(v[7:]):
+            return origin, v
+    raise _Fail("E_MESH_DOC", f"{name} is a URL on this host ({host}), with a path"
+                + (", or a loopback URL (http://127.0.0.1, [::1] or localhost)" if unrooted else ""))
 
 
-def _endpoint(v: Any, host: str, name: str) -> str:
-    url = _url_on_host(v, host, f"endpoints.{name}")
+def _endpoint(v: Any, host: str, name: str, unrooted: bool) -> Tuple[str, str]:
+    origin, url = _url_on_host(v, host, f"endpoints.{name}", unrooted)
     placeholders = MESH_ENDPOINTS[name][0]
     # every { and } belongs to one of the placeholders, each used once (3f79313)
     if url.count("{") != len(placeholders) or url.count("}") != len(placeholders) \
@@ -103,7 +115,7 @@ def _endpoint(v: Any, host: str, name: str) -> str:
         listed = ", ".join("{" + p + "}" for p in placeholders) or "none"
         raise _Fail("E_MESH_DOC", f"endpoints.{name} has exactly the placeholders {listed}, each once, and no other "
                     "brace")
-    return url
+    return origin, url
 
 
 def resolve_mesh(host: Any, keys: Any, mesh: Any) -> MeshResult:
@@ -160,15 +172,23 @@ def resolve_mesh(host: Any, keys: Any, mesh: Any) -> MeshResult:
         kr = validate_key_document(kd, host)
         if not kr.ok:
             raise _Fail("E_KEY_DOC", kr.detail)
-        # 6: the mesh document's members
-        bindings = _url_on_host(md.get("bindings"), host, "bindings")
+        # 6: the mesh document's members; since spec-0.5.0 every URL has one origin (9.6)
+        unrooted = lx.is_unrooted_host(host)
+        b_origin, bindings = _url_on_host(md.get("bindings"), host, "bindings", unrooted)
         eps = md.get("endpoints")
         if not isinstance(eps, dict):
             raise _Fail("E_MESH_DOC", "endpoints is an object")
         for name, (_, required) in sorted(MESH_ENDPOINTS.items()):
             if required and name not in eps:
                 raise _Fail("E_MESH_DOC", f"endpoints has the required endpoint {name!r}")
-        out = {name: _endpoint(eps[name], host, name) for name in sorted(MESH_ENDPOINTS) if name in eps}
+        origins = {b_origin}
+        out: Dict[str, str] = {}
+        for name in sorted(MESH_ENDPOINTS):
+            if name in eps:
+                origin, out[name] = _endpoint(eps[name], host, name, unrooted)
+                origins.add(origin)
+        if len(origins) > 1:
+            raise _Fail("E_MESH_DOC", "every URL of a mesh document is on one origin (9.6)")
         return MeshResult(True, "OK", host, "key document and mesh document agree", bindings, out, kr)
     except _Fail as f:
         return MeshResult(False, f.code, host, f.detail)
