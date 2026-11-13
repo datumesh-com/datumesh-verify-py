@@ -17,21 +17,27 @@ import datumesh
 class ConformanceTest(unittest.TestCase):
     def test_vector_count(self) -> None:
         counts = collections.Counter(v["kind"] for v in load_vectors())
-        # spec-0.4.3 (SPEC 14, 99123b2): 1236 vectors; 651 for verifier libraries, the rest (call included) for
-        # implementations of the formula dialect. spec-0.4.2 had 1146 and 561.
-        self.assertEqual(sum(counts.values()), 1236, counts)
-        self.assertEqual(len(verifier_vectors()), 651, counts)
-        self.assertEqual(counts["licence"], 50, counts)  # spec-0.4.3
-        self.assertEqual(counts["entitlement"], 11, counts)  # spec-0.4.3
+        # spec-0.5.0 (SPEC 14, 7bed002): 1426 vectors; 778 for verifier libraries, the rest (call included) for
+        # implementations of the formula dialect. spec-0.4.3 had 1236 and 651.
+        self.assertEqual(sum(counts.values()), 1426, counts)
+        self.assertEqual(len(verifier_vectors()), 778, counts)
+        self.assertEqual(counts["licence"], 53, counts)  # 3 invalid new in spec-0.5.0
+        self.assertEqual(counts["entitlement"], 17, counts)  # 6 new in spec-0.5.0
         self.assertEqual(counts["keys"], 31, counts)  # 17 for declarations (spec-0.4.3)
-        self.assertEqual(counts["mesh"], 33, counts)
+        self.assertEqual(counts["mesh"], 42, counts)  # 8 for loopback URLs, 1 for the describe endpoint
         self.assertEqual(counts["batch"], 11, counts)
-        self.assertEqual(counts["call"], 27, counts)
-        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 585, counts)
+        self.assertEqual(counts["call"], 45, counts)
+        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 648, counts)  # 330 + 174 + 79 + 20 + 45
         self.assertEqual(counts["unit"], 13, counts)
-        self.assertEqual(counts["envelope"], 143, counts)  # 7 for E_FOREIGN_UNAVAILABLE
+        self.assertEqual(counts["envelope"], 162, counts)  # 19 new in spec-0.5.0
         self.assertEqual(counts["slice"], 18, counts)
-        self.assertEqual(counts["function"], 48 + 16 + 1, counts)  # spec-0.4.2: fn_hash reserved
+        self.assertEqual(counts["function"], 68, counts)  # spec-0.5.0: key_normalisation
+        # spec-0.5.0: the new kinds, all run by verifier libraries
+        self.assertEqual(counts["class"], 44, counts)  # 12 valid, 32 invalid
+        self.assertEqual(counts["normalisation"], 17, counts)  # 8 valid, 9 invalid
+        self.assertEqual(counts["key"], 11, counts)  # 5 valid, 6 invalid
+        self.assertEqual(counts["describe"], 8, counts)  # 2 valid, 6 invalid
+        self.assertEqual(counts["define"], 7, counts)  # 3 valid, 4 invalid
         # 30 slice-lineage receipt vectors (13 valid, 17 invalid); invalid/receipt-slice is from spec-0.1
         lineage = [v for v in vectors_of("receipt") if v["id"].startswith(("receipt/slice-", "invalid/receipt-slice-"))]
         self.assertEqual((len(lineage), sum(v["valid"] for v in lineage)), (30, 13), counts)
@@ -39,7 +45,8 @@ class ConformanceTest(unittest.TestCase):
         for v in load_vectors():
             self.assertIn(v["kind"], ("jcs", "scalar", "cell", "ref", "function", "uri", "keyid", "keys",
                                       "receipt", "unit", "envelope", "slice", "mesh", "batch", "licence",
-                                      "entitlement") + FORMULA_KINDS, v["id"])
+                                      "entitlement", "define", "class", "normalisation", "key", "describe") + FORMULA_KINDS,
+                          v["id"])
 
     def test_every_vector_in_process(self) -> None:
         run = runner().run_vector

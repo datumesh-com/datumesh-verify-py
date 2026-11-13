@@ -86,11 +86,19 @@ OUTPUTS = {
     # licence and entitlement (spec-0.4.3): every vector is valid; licence may be null (a refusal)
     "licence": ["licence", "reason"],
     "entitlement": ["entitled", "reason"],
+    # spec-0.5.0 (SPEC 11): class: the flattened descriptor's canonical text and its hash; normalisation and
+    # describe: no output (a valid vector passes, an invalid one has the code); key: the decoded object key;
+    # define: the descriptor's canonical text and function hash
+    "class": ["flattened", "class_hash"],
+    "normalisation": [],
+    "key": ["decoded"],
+    "describe": [],
+    "define": ["canonical", "sha256"],
 }
 
 #: The known endpoints of SPEC 9.6.
 MESH_ENDPOINTS = ("blob", "cell", "cells", "descriptor", "explain", "find", "jobs", "manifest", "receipt", "slice",
-                  "verify", "versions")  # versions: spec-0.4.2
+                  "verify", "versions", "describe")  # versions: spec-0.4.2; describe: spec-0.5.0
 
 
 def mesh_outputs(v: Dict[str, Any]) -> Dict[str, Any]:

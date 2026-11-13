@@ -731,7 +731,8 @@ class EnvelopeFaultTest(unittest.TestCase):
         res = check_envelope(404, '{"outcome": "not_covered"}', [], self.REQ)
         self.assertEqual((res.ok, res.fault), (True, None))
         self.assertEqual(datumesh.FAULT_CODES, ("E_FORMULA_DIV_ZERO", "E_FORMULA_DOMAIN", "E_FORMULA_RANGE",
-                                                "E_FORMULA_EMPTY", "E_FORMULA_ABSENT", "E_FORMULA_FUTURE"))
+                                                "E_FORMULA_EMPTY", "E_FORMULA_ABSENT", "E_FORMULA_FUTURE",
+                                                "E_FORMULA_KEY", "E_FORMULA_DISPATCH_KEY"))  # last two: spec-0.5.0
 
     def test_bad_fault(self) -> None:
         for body in ({"outcome": "not_covered", "fault": "E_FORMULA_BUDGET"},
