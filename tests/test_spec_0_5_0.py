@@ -1014,7 +1014,7 @@ def lookup_fn(returns: Any = None, args: Optional[Dict[str, Any]] = None, order:
     return mfn({"label": s_arg()} if args is None else args, ["label"] if order is None else order, returns)
 
 
-FIXING = mfn({"base": UP, "quote": UP, "fixing": s_arg()}, ["base", "quote", "fixing"], {"type": "date"})
+FIXING = mfn({"base": UP, "quote": UP, "fixing": s_arg()}, ["base", "quote", "fixing"], "date")
 FIXING_STR = mfn({"base": UP, "quote": UP, "fixing": s_arg()}, ["base", "quote", "fixing"], "string")
 RATE_B = mfn({"base": UP, "quote": UP, "date": DATE}, ["base", "quote", "date"])
 RATE_B["code"]["body"] = "another stored table"  # the same signature, another function

@@ -132,7 +132,7 @@ class ForeignUnavailableTest(unittest.TestCase):
         return check_envelope(status, json.dumps(body), env_keys(ENV_KEYS), REQ)
 
     def test_code(self) -> None:
-        self.assertEqual(datumesh.ERROR_CODES[-1], "E_FOREIGN_UNAVAILABLE")
+        self.assertEqual(datumesh.ERROR_CODES[48], "E_FOREIGN_UNAVAILABLE")  # last of spec-0.4.3; spec-0.5.0 appends after it
         self.assertEqual(datumesh.FOREIGN_DETAILS, ("offline", "network", "dns", "tls", "timeout", "refused"))
         self.assertNotIn("E_FOREIGN_UNAVAILABLE", datumesh.SUCCESS_CODES)
 
@@ -345,8 +345,9 @@ class UnrootedTest(unittest.TestCase):
 
 class VersionTest(unittest.TestCase):
     def test_versions(self) -> None:
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.4.3")
-        self.assertEqual(datumesh.__version__, "0.4.3")
+        # spec-0.4.3 is implemented by every later version; the current pin is checked in test_api
+        self.assertGreaterEqual(tuple(map(int, datumesh.SPEC_VERSION[5:].split("."))), (0, 4, 3))
+        self.assertGreaterEqual(tuple(map(int, datumesh.__version__.split("."))), (0, 4, 3))
 
 
 if __name__ == "__main__":
