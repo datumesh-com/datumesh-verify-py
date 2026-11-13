@@ -41,7 +41,8 @@ Since spec-0.5.0: a ``class`` vector runs through ``define_class`` (its ``env``:
 ``definer``) and outputs ``flattened`` and ``class_hash``; a ``normalisation`` vector through
 ``check_key_normalisation``; a ``key`` vector through ``parse_key`` (output ``decoded``); a ``describe`` vector
 through ``check_describe`` (its ``classes``; an invalid one's ``error`` is the code); a ``define`` vector through
-``check_define`` (output ``canonical`` and ``sha256``, the function hash). A ``mesh`` vector's ``describe`` endpoint and
+``check_define`` (output ``canonical`` and ``sha256``, the function hash). A ``key`` vector with a ``class_hash``
+also outputs ``object`` and ``object_id`` (6d5633e); a ``describe`` vector passes its ``functions`` (6d5633e). A ``mesh`` vector's ``describe`` endpoint and
 its loopback URLs run through ``resolve_mesh`` as before.
 The kinds ``formula``, ``formula-eval``, ``excel``, ``decimal`` (spec-0.4.0) and
 ``call`` (spec-0.4.2) are for implementations of the formula dialect, not verifier
@@ -208,10 +209,13 @@ def run_vector(v: Dict[str, Any]) -> Dict[str, Any]:
             out.update(flattened=res.canonical.decode("utf-8"), class_hash=res.class_hash)
         elif kind == "normalisation":  # spec-0.5.0 (16.4): no output, an error when not canonical
             datumesh.check_key_normalisation(v["rule"], v["text"])
-        elif kind == "key":  # spec-0.5.0 (16.5)
+        elif kind == "key":  # spec-0.5.0 (16.5): decoded; with a class_hash also object and object_id
             out.update(decoded=datumesh.parse_key(v["input"]))
+            if "class_hash" in v:
+                out.update(object=json.loads(datumesh.object_json(v["input"], v["class_hash"])),
+                           object_id=datumesh.object_id(v["input"], v["class_hash"]))
         elif kind == "describe":  # spec-0.5.0 (16.8): no output; the code of a failure
-            res = datumesh.check_describe(v["input"], v.get("classes") or {})
+            res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))
             if not res.ok:
                 out["error"] = res.code
         elif kind == "define":  # spec-0.5.0 (2.5): the function hash of a valid descriptor

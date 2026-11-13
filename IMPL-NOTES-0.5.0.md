@@ -1,4 +1,4 @@
-# Implementation notes for datumesh 0.5.0 (spec-0.5.0, spec commit 7bed002)
+# Implementation notes for datumesh 0.5.0 (spec-0.5.0, spec commit 6d5633e; re-pinned from 7bed002)
 
 For the implementer of the second half of the test-first pair. The tests are in `tests/test_spec_0_5_0.py`
 (113 tests, new) and in the changed expectations of older tests (listed at the end). Make them pass without
@@ -12,7 +12,7 @@ a black box you may run to see an answer; do not read or port it. The spec secti
 
 ## Scope
 
-- Run (all 778 verifier vectors of 1426): the old kinds, plus `envelope`, `mesh`, `function`, `licence`,
+- Run (all 818 verifier vectors of 1466): the old kinds, plus `envelope`, `mesh`, `function`, `licence`,
   `entitlement` (new vectors), and the new kinds `class`, `normalisation`, `key`, `describe`, `define`.
 - Skipped, as before (a `skipped` line): `formula`, `formula-eval`, `excel`, `decimal`, `call` (648 vectors).
   A library evaluates no function and reads no call. Nothing in this package parses a call.
@@ -104,7 +104,7 @@ checks of untrusted statements (`EnvelopeResult`, `MeshResult`), `DatumeshError`
 | `__init__.py` | exports, versions, docstring |
 | `tools/run_vectors.py` | the runner: new kinds (below) |
 | `_unitlist.py` | regenerate with `tools/gen_units.py` (the `units.md` status line changed: `test_units` fails until you do) |
-| `pyproject.toml`, `scripts/package-test.sh`, `README.md`, `CHANGELOG.md`, `DEFECTS.md` | 0.5.0, spec-0.5.0 (the commit 7bed002 until the tag exists), wheel name, the compatibility paragraph of SPEC 14 that applies to verifier libraries, spec findings |
+| `pyproject.toml`, `scripts/package-test.sh`, `README.md`, `CHANGELOG.md`, `DEFECTS.md` | 0.5.0, spec-0.5.0 (the commit 6d5633e until the tag exists), wheel name, the compatibility paragraph of SPEC 14 that applies to verifier libraries, spec findings |
 
 ## Behaviour the tests pin (by contract item)
 
@@ -194,7 +194,7 @@ compares every vector's line with `expected_output`. `FORMULA_KINDS` stays `("fo
 
 ## Older tests changed in the tests commit (the numbers follow the new vectors)
 
-`tests/util.py` (`OUTPUTS` for the new kinds, `MESH_ENDPOINTS` + `describe`), `tests/test_conformance.py` (1426 / 778
+`tests/util.py` (`OUTPUTS` for the new kinds, `MESH_ENDPOINTS` + `describe`), `tests/test_conformance.py` (1466 / 818
 and per-kind counts, the five new kinds in the known-kind list), `tests/test_envelope.py` (162 envelope vectors),
 `tests/test_spec_0_4_1.py` (42 mesh vectors), `tests/test_spec_0_4_0.py` (`FAULT_CODES` has 8), `tests/test_api.py`
 (version `0.5.0`, `spec-0.5.0`, 63 codes). Older tests that fail now only because the new spec files are in the
@@ -221,7 +221,7 @@ The submodule is at `6d5633e` (1466 vectors, 818 for verifier libraries; 40 new,
 now checks `6d5633e`. Counts in `tests/test_conformance.py` (1466 / 818; envelope 168, function 72, class 45,
 normalisation 24, key 17, describe 24), `tests/test_envelope.py` (168), `tests/test_spec_0_5_0.py` (45/24/17/24/7; 25 new
 envelope vectors) are updated. New tests: `tests/test_spec_0_5_0_repin.py` (one class per point 1-8 of the contract).
-CHANGELOG, README and IMPL-NOTES items 1426/778 and `7bed002` are the implementation commit's to update.
+CHANGELOG, README and IMPL-NOTES items 1426/778 and `7bed002` are updated to 1466/818 and `6d5633e` by the implementation commit.
 
 ### API extension (additive)
 

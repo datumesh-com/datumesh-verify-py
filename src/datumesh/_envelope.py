@@ -40,20 +40,23 @@ OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
 PAGE_MEMBERS: Tuple[Tuple[str, ...], Tuple[str, ...]] = (("members", "slice"),
                                                          ("next", "fn_hash") + SHORT_CALL_MEMBERS)
 #: Codes a bad_request may carry: the codes parse can raise (SPEC 5.4, 5.5), E_CANON_HEX (a pin) and
-#: E_SLICE_AT_CELL since spec-0.4.2, and E_SHORT_ID_AMBIGUOUS since spec-0.5.0 (16.8). E_JOB_UNKNOWN too, bound
-#: to a job URL in step 5.
+#: E_SLICE_AT_CELL since spec-0.4.2, E_SHORT_ID_AMBIGUOUS since spec-0.5.0 (16.8), and since spec-0.5.0 (5.8, 10.2)
+#: E_KEY_NORMALISATION and E_KEY_ENCODING for a call's key. E_JOB_UNKNOWN too, bound to a job URL in step 5.
 BAD_REQUEST_CODES = frozenset((
     "E_PARSE_URI", "E_CANON_NAME", "E_CANON_ARG_NAME", "E_CANON_ARG_DUPLICATE", "E_CANON_ARG_ORDER",
     "E_CANON_PERCENT", "E_CANON_TYPE", "E_CANON_NUMBER", "E_CANON_DATE", "E_CANON_INSTANT", "E_CANON_STRING",
     "E_CANON_BLOB", "E_CANON_LIMIT", "E_ARG_UNKNOWN", "E_ARG_MISSING", "E_CANON_HEX", "E_SLICE_AT_CELL",
-    "E_SHORT_ID_AMBIGUOUS"))
-#: Codes an error may carry: every code of SPEC 10.2 but E_ENVELOPE and E_DESCRIBE (client codes), the request
-#: codes E_JOB_UNKNOWN (spec-0.4.1), E_SLICE_AT_CELL and E_NAME_UNBOUND (spec-0.4.2), the define and write codes
-#: E_UNROOTED_INPUT and E_NAMESPACE_SUSPENDED and E_SHORT_ID_AMBIGUOUS (spec-0.5.0: a bad_request's code).
+    "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING"))
+#: Codes an error may carry: every code of SPEC 10.2 but the ones the spec refuses in it (5.5, 6d5633e): E_ENVELOPE
+#: and E_DESCRIBE (client codes), the request codes E_JOB_UNKNOWN (spec-0.4.1), E_SLICE_AT_CELL and E_NAME_UNBOUND
+#: (spec-0.4.2), E_UNROOTED_INPUT, E_NAMESPACE_SUSPENDED and E_SHORT_ID_AMBIGUOUS (spec-0.5.0), the key codes
+#: E_KEY_NORMALISATION and E_KEY_ENCODING (spec-0.5.0: a bad_request's codes, in a call), and the eight class codes
+#: (spec-0.5.0: define's codes, never a read's answer).
 ERROR_OUTCOME_CODES = frozenset(c for c in ERROR_CODES
                                 if c not in ("E_ENVELOPE", "E_DESCRIBE", "E_JOB_UNKNOWN", "E_SLICE_AT_CELL",
                                              "E_NAME_UNBOUND", "E_UNROOTED_INPUT", "E_NAMESPACE_SUSPENDED",
-                                             "E_SHORT_ID_AMBIGUOUS"))
+                                             "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING")
+                                and not c.startswith("E_CLASS_"))
 #: The codes a not_covered envelope may carry as ``error`` (5.5): E_NAME_UNBOUND, and since spec-0.5.0 the
 #: E_NAMESPACE_SUSPENDED of a refused cross-mesh import (9.9).
 NOT_COVERED_CODES = frozenset(("E_NAME_UNBOUND", "E_NAMESPACE_SUSPENDED"))

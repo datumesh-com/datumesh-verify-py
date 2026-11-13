@@ -1511,8 +1511,10 @@ KEY_CASES: List[Tuple[str, str, Optional[str]]] = [
     ("a quoted encoding is a string", J + '(b:"a.example.org/j(x:1)")', None),
     ("a fraction", J + "(a:0.5)", None),
     ("a negative number", J + "(a:-1)", None),
-    ("a string of 1024 bytes", J + '(s:"' + "x" * 1024 + '")', None),
-    ("a string of 1024 bytes in two-byte characters", J + '(s:"' + "é" * 512 + '")', None),
+    # spec-0.5.0 6d5633e (16.5): the encoding is at most 1024 bytes as a whole
+    ("an encoding of exactly 1024 bytes", J + '(s:"' + "x" * (1024 - len(J + '(s:"")')) + '")', None),
+    ("a string of 1024 bytes: the encoding is longer", J + '(s:"' + "x" * 1024 + '")', "E_KEY_ENCODING"),
+    ("a string of 1024 bytes in two-byte characters", J + '(s:"' + "é" * 512 + '")', "E_KEY_ENCODING"),
     ("names descending", J + "(z:1,a:2)", "E_KEY_ENCODING"),
     ("names not numeric", J + "(a2:1,a10:2)", "E_KEY_ENCODING"),
     ("a name twice", J + "(a:1,a:1)", "E_KEY_ENCODING"),

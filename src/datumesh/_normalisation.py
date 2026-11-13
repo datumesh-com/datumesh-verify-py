@@ -7,9 +7,8 @@ from typing import Callable, Dict
 
 from . import _lexical as lx
 from ._errors import fail
-from ._unicode import is_nfc, is_space_or_format
+from ._unicode import is_space_or_format
 
-_NFC_STRICT_BAD_CONTROL = range(0x00, 0x20)
 _ARABIC_BAD = frozenset(
     list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] + list(range(0x06D6, 0x06DD))
     + list(range(0x06DF, 0x06E9)) + list(range(0x06EA, 0x06EE)) + [0x0640])
@@ -22,13 +21,13 @@ def _upper_ascii(text: str) -> bool:
 
 
 def _nfc_strict(text: str) -> bool:
+    """No format character (Cf) and no White_Space character other than U+0020; no leading, trailing or repeated
+    U+0020. The controls and U+0085 are 3.5's (checked before), so only the Unicode spaces are left here."""
     if text.startswith(" ") or text.endswith(" ") or "  " in text:
         return False
     for ch in text:
         cp = ord(ch)
-        if cp == 0x20:
-            continue
-        if cp in _NFC_STRICT_BAD_CONTROL or 0x7F <= cp <= 0x9F or is_space_or_format(cp):
+        if cp != 0x20 and is_space_or_format(cp):
             return False
     return True
 
@@ -59,9 +58,10 @@ _RULES: Dict[str, Callable[[str], bool]] = {
 def check_key_normalisation(rule: str, text: str) -> None:
     """SPEC 16.4: raise ``DatumeshError("E_KEY_NORMALISATION")`` unless ``text`` is canonical under ``rule``.
 
-    ``none`` accepts any string. Every other rule rejects the empty string and a value that is not NFC, then
-    its own characters. An unknown rule is a ValueError and a rule or text that is not a string a TypeError:
-    misuse of the function, not an ``E_*`` code.
+    The value is first a string value (3.5) under every rule, with 3.5's codes (``E_CANON_STRING``,
+    ``E_CANON_LIMIT``). ``none`` then accepts any such string, the empty string included. Every other rule
+    rejects the empty string, then its own characters. An unknown rule is a ValueError and a rule or text that is
+    not a string a TypeError: misuse of the function, not an ``E_*`` code.
     """
     if not isinstance(rule, str):
         raise TypeError(f"rule must be a str, not {type(rule).__name__}")
@@ -69,9 +69,10 @@ def check_key_normalisation(rule: str, text: str) -> None:
         raise TypeError(f"text must be a str, not {type(text).__name__}")
     if rule not in lx.KEY_NORMALISATIONS:
         raise ValueError(f"unknown key normalisation {rule!r}: one of {', '.join(lx.KEY_NORMALISATIONS)}")
+    lx.check_string(text, None)  # 3.5 first, whatever the rule (16.4)
     if rule == "none":
         return
-    if text == "" or not is_nfc(text):
-        fail("E_KEY_NORMALISATION", f"not canonical under {rule}: empty or not NFC", None)
+    if text == "":
+        fail("E_KEY_NORMALISATION", f"not canonical under {rule}: the empty string", None)
     if not _RULES[rule](text):
         fail("E_KEY_NORMALISATION", f"not canonical under {rule}", None)

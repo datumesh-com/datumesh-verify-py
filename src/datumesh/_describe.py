@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Any, Dict, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, Union
 
 from . import _lexical as lx
 from . import _model
 from ._classes import class_hash, validate_class
 from ._errors import DatumeshError
 from ._json import jcs_bytes
+from ._normalisation import check_key_normalisation
 from ._objectkey import format_key, object_json, parse_key
 from ._verify import load
 
@@ -99,7 +100,25 @@ def _held_classes(classes: Mapping[str, Any]) -> Dict[str, Tuple[str, Dict[str, 
     return out
 
 
-def _class_answer(a: Dict[str, Any]) -> None:
+def _held_functions(functions: Optional[Iterable[Any]]) -> Dict[str, Dict[str, Any]]:
+    """The method function descriptors the caller holds, by their function hash (16.8 step 6). A held descriptor
+    that is not a valid function descriptor is not held. ``functions`` is an iterable of descriptors (dicts or
+    JSON text or bytes), or None."""
+    out: Dict[str, Dict[str, Any]] = {}
+    if functions is None:
+        return out
+    for fd in functions:
+        try:
+            d = load(fd)
+            _model.validate_function(d)
+        except DatumeshError:
+            continue
+        out[hashlib.sha256(jcs_bytes(d)).hexdigest()] = d
+    return out
+
+
+def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]],
+                  functions: Dict[str, Dict[str, Any]]) -> None:
     _exact(a, CLASS_MEMBERS, (), "a class answer")
     name = _class_name(a["class"], "class")
     h = _hex64(a["class_hash"], "class_hash")
@@ -133,15 +152,51 @@ def _class_answer(a: Dict[str, Any]) -> None:
             raise _Bad("returns is a type", f"{mp}.returns")
         if "description" in entry:
             _description(entry["description"], f"{mp}.description")
+    # step 5 and 6: against the held class (found by its hash), and the method functions held by fn_hash
+    if h in held:
+        _, held_desc = held[h]
+        class_keys = set(held_desc["keys"])
+        for m in methods:
+            entry = methods[m]
+            fd = functions.get(entry["fn_hash"])
+            if fd is None:  # a method whose function is not held is unchecked
+                continue
+            sig = fd["signature"]
+            expected_args = {k: v for k, v in sig["args"].items() if k not in class_keys}
+            if entry["args"] != expected_args:
+                raise _Bad("args are the function's arguments after the class keys", f"methods.{m}.args")
+            if entry["returns"] != sig["returns"]:
+                raise _Bad("returns is the function's returns", f"methods.{m}.returns")
 
 
 def _value_ok(v: Any, path: str) -> None:
-    if isinstance(v, dict) and "class" in v and "keys" in v:  # a nested object key
-        return
+    """A key's value in an object's JSON is a typed scalar (16.5, section 3); a class-typed key is a string."""
     try:
         _model.validate_scalar(v, path)
     except DatumeshError:
-        raise _Bad("a key is a typed scalar (or a nested object key)", path) from None
+        raise _Bad("a key is a typed scalar", path) from None
+
+
+def _key_value_against(decl: Dict[str, Any], v: Dict[str, Any], path: str) -> None:
+    """Step 5 for one key of a held class: the value has the key's type; a class-typed key holds the encoding of an
+    object of that class (16.5); a string key is canonical under its key_normalisation (16.4)."""
+    if "class" in decl:
+        if v["type"] != "string":
+            raise _Bad("a class-typed key holds the string encoding of an object", path)
+        try:
+            decoded = parse_key(v["value"])
+        except DatumeshError:
+            raise _Bad("a class-typed key holds a key encoding (16.5)", path) from None
+        if decoded["class"] != decl["class"]:
+            raise _Bad("a class-typed key holds an object of its class", path)
+        return
+    if v["type"] != decl["type"]:
+        raise _Bad("a key's value has the key's type", path)
+    if decl["type"] == "string":
+        try:
+            check_key_normalisation(decl.get("key_normalisation", "none"), v["value"])
+        except DatumeshError:
+            raise _Bad("a string key is canonical under its key_normalisation (16.4)", path) from None
 
 
 def _call_literal(v: Dict[str, Any]) -> str:
@@ -196,6 +251,8 @@ def _object_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]
         _, desc = held[h]
         if set(keys) != set(desc["keys"]):
             raise _Bad("the object's keys are its class's", "object.keys")
+        for k in keys:
+            _key_value_against(desc["keys"][k], keys[k], f"object.keys.{k}")
         if methods != sorted(desc["methods"]):
             raise _Bad("the object's methods are its class's", "methods")
     if "same_as" in a:
@@ -209,26 +266,33 @@ def _object_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]
                 parse_key(text)
             except DatumeshError:
                 raise _Bad("same_as holds object keys (16.5)", f"same_as[{i}]") from None
+        if same != sorted(set(same)) or len(set(same)) != len(same):
+            raise _Bad("same_as is ascending and unique", "same_as")
 
 
-def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mapping[str, Any]) -> DescribeResult:
-    """Check a describe answer (16.8) for a class or an object, against its own statements and against the classes
-    the caller holds: ``answer`` is JSON text or bytes (strict, 6.1) or a parsed object; ``classes`` maps class
-    names to the class descriptors the caller holds (dicts or JSON text); a held class is found by its hash.
+def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mapping[str, Any],
+                   functions: Optional[Iterable[Any]] = None) -> DescribeResult:
+    """Check a describe answer (16.8) for a class or an object, against its own statements and against what the
+    caller holds: ``answer`` is JSON text or bytes (strict, 6.1) or a parsed object; ``classes`` maps class names to
+    the class descriptors the caller holds (dicts or JSON text); a held class is found by its hash, never by name.
+    ``functions`` (optional) is an iterable of the method function descriptors the caller holds (dicts or JSON text
+    or bytes), found by their function hash: step 6 checks each method's args and returns against them. Without
+    them, args and returns are not checked.
 
     Returns a :class:`DescribeResult`; never raises for an invalid answer. Misuse (a ``classes`` that is not a
-    mapping) raises TypeError.
+    mapping, ``functions`` that is not an iterable) raises TypeError.
     """
     if not isinstance(classes, Mapping):
         raise TypeError(f"classes is a mapping from class names to descriptors, not {type(classes).__name__}")
     held = _held_classes(classes)
+    fns = _held_functions(functions)
     try:
         data = load(answer)
         if not isinstance(data, dict):
             raise _Bad("an answer is an object")
         kind = data.get("kind")
         if kind == "class":
-            _class_answer(data)
+            _class_answer(data, held, fns)
             return DescribeResult(True, "OK", "a class answer: its descriptor, hash and methods agree", None, "class")
         if kind == "object":
             _object_answer(data, held)
