@@ -91,7 +91,7 @@ OUTPUTS = {
     # define: the descriptor's canonical text and function hash
     "class": ["flattened", "class_hash"],
     "normalisation": [],
-    "key": ["decoded"],
+    "key": ["decoded", "object", "object_id"],  # object and object_id when the vector has a class_hash (6d5633e)
     "describe": [],
     "define": ["canonical", "sha256"],
 }
@@ -119,7 +119,7 @@ def expected_output(v: Dict[str, Any]) -> Dict[str, Any]:
         for k in OUTPUTS[v["kind"]]:
             if v["kind"] == "envelope" and k != "outcome" and k not in v:
                 continue
-            if v["kind"] in ("batch", "keys") and k not in v:
+            if v["kind"] in ("batch", "keys", "key") and k not in v:
                 continue
             if v["kind"] == "slice" and k in ("members_hash", "entry") and k not in v:
                 continue

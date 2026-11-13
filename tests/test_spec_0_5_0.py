@@ -1426,6 +1426,18 @@ NORMALISATION: List[Tuple[str, str, bool]] = [
     ("greek_unaccented", "ä", False), ("greek_unaccented", "ᾳ", False),
 ]
 
+# 6d5633e (16.4, JS-2 RS-d PY-5): a key value is first a string value by 3.5, under every rule, so a control
+# character or a value that is not NFC is E_CANON_STRING, never E_KEY_NORMALISATION. These twelve rows of the
+# table above expected E_KEY_NORMALISATION (or, for `none`, success) and are now in CANON_STRING_ROWS.
+_NOT_STRINGS = {("none", "ä"), ("upper_ascii", "E\tR"), ("upper_ascii", "E\x7fR"), ("upper_ascii", "Ë"),
+                ("nfc_strict", "a\tb"), ("nfc_strict", "a\nb"), ("nfc_strict", "é"),
+                ("arabic_skeleton", "ä"), ("hebrew_consonantal", "ä"),
+                ("greek_unaccented", "ά"), ("greek_unaccented", "ä"),
+                ("greek_unaccented", "ᾳ")}
+CANON_STRING_ROWS = [r for r in NORMALISATION if (r[0], r[1]) in _NOT_STRINGS]
+NORMALISATION = [r for r in NORMALISATION if (r[0], r[1]) not in _NOT_STRINGS]
+assert len(CANON_STRING_ROWS) == 12
+
 
 class KeyNormalisationTest(unittest.TestCase):
     """16.4: a pure check of a value under each rule of the closed list; rejected, never repaired."""
@@ -1441,11 +1453,14 @@ class KeyNormalisationTest(unittest.TestCase):
                     self.assertEqual(cm.exception.code, "E_KEY_NORMALISATION")
 
     def test_every_rule_but_none_rejects_the_empty_string_and_non_nfc(self) -> None:
+        # 6d5633e: the empty string is canonical under `none` and E_KEY_NORMALISATION under every other rule; a
+        # value that is not NFC is E_CANON_STRING under every rule, `none` included (3.5 comes first)
         for rule in datumesh.KEY_NORMALISATIONS:
-            for text in ("", "ä"):
-                with self.subTest(rule=rule, text=text):
-                    self.assertEqual(code_of(datumesh.check_key_normalisation, rule, text),
-                                     None if rule == "none" else "E_KEY_NORMALISATION")
+            with self.subTest(rule=rule, text=""):
+                self.assertEqual(code_of(datumesh.check_key_normalisation, rule, ""),
+                                 None if rule == "none" else "E_KEY_NORMALISATION")
+            with self.subTest(rule=rule, text="NFD"):
+                self.assertEqual(code_of(datumesh.check_key_normalisation, rule, "a\u0308"), "E_CANON_STRING")
 
     def test_the_rules_are_covered(self) -> None:
         self.assertEqual({r for r, _, _ in NORMALISATION}, set(datumesh.KEY_NORMALISATIONS))
@@ -1859,7 +1874,7 @@ class DescribeTest(unittest.TestCase):
     def test_the_vectors(self) -> None:
         for v in vectors_of("describe"):
             with self.subTest(v["id"]):
-                res = datumesh.check_describe(v["input"], v["classes"])
+                res = datumesh.check_describe(v["input"], v["classes"], v.get("functions"))  # functions: 6d5633e
                 if v["valid"]:
                     self.assertEqual((res.ok, res.code), (True, "OK"))
                 else:
@@ -1964,8 +1979,8 @@ class DefineFunctionTest(unittest.TestCase):
 
 class VectorsThroughTheApiTest(unittest.TestCase):
     def test_counts(self) -> None:
-        # every vector of the five new kinds is in a test above: 44 + 17 + 11 + 8 + 7
-        for kind, n in (("class", 44), ("normalisation", 17), ("key", 11), ("describe", 8), ("define", 7)):
+        # every vector of the five new kinds is in a test above: 45 + 24 + 17 + 24 + 7
+        for kind, n in (("class", 45), ("normalisation", 24), ("key", 17), ("describe", 24), ("define", 7)):
             self.assertEqual(len(vectors_of(kind)), n, kind)
 
     def test_loopback_mesh_vectors(self) -> None:
@@ -1985,7 +2000,7 @@ class VectorsThroughTheApiTest(unittest.TestCase):
                 with self.subTest(v["id"]):
                     res = datumesh.check_envelope(v["status"], v["input"], env_keys(v["keys"]), v["request"])
                     self.assertEqual((res.ok, res.code), (v["valid"], "OK" if v["valid"] else v["error"]))
-        self.assertEqual(n, 19)
+        self.assertEqual(n, 25)
 
 
 class ApiSurfaceTest(unittest.TestCase):

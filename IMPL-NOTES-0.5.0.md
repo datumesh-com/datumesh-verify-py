@@ -214,3 +214,70 @@ docker run --rm -v "$PWD":/w:ro -w /w python:3.10-slim sh -c \
 ```
 
 The packaging test (`scripts/package-test.sh`) checks the spec submodule commit and the wheel name; update both.
+
+## Re-pin to spec commit 6d5633e (tests commit; for the implementer)
+
+The submodule is at `6d5633e` (1466 vectors, 818 for verifier libraries; 40 new, none changed). `scripts/package-test.sh`
+now checks `6d5633e`. Counts in `tests/test_conformance.py` (1466 / 818; envelope 168, function 72, class 45,
+normalisation 24, key 17, describe 24), `tests/test_envelope.py` (168), `tests/test_spec_0_5_0.py` (45/24/17/24/7; 25 new
+envelope vectors) are updated. New tests: `tests/test_spec_0_5_0_repin.py` (one class per point 1-8 of the contract).
+CHANGELOG, README and IMPL-NOTES items 1426/778 and `7bed002` are the implementation commit's to update.
+
+### API extension (additive)
+
+- `check_describe(answer, classes, functions=None)`: `functions` is an optional iterable of method function
+  descriptors (dicts, JSON text or bytes), also accepted as `functions=`. Step 6 (16.8) uses it; held by `fn_hash`
+  (`function_hash` of the descriptor). Without it, `args` and `returns` are not checked. `classes` stays a mapping, the
+  names are not compared. The vector runner (`tools/run_vectors.py`) must pass `v.get("functions")`, and for a `key`
+  vector with `class_hash` also output `object` (`json.loads(object_json(...))`) and `object_id`; the runner is not
+  changed in the tests commit, so `test_runner_script` fails until it is.
+- `tests/util.py`: `OUTPUTS["key"]` is `decoded`, `object`, `object_id` (the last two only when the vector has them).
+
+### Old tests that the spec change makes wrong (changed in this commit)
+
+- `test_spec_0_5_0.NORMALISATION` (table of `KeyNormalisationTest.test_rules`): twelve rows moved out to
+  `CANON_STRING_ROWS`, now `E_CANON_STRING` under every rule (3.5 first), `none` with a decomposed letter included:
+  upper_ascii with tab, DEL, E+U+0308; nfc_strict with tab, line feed, e+U+0301; `none`, arabic_skeleton,
+  hebrew_consonantal, greek_unaccented with decomposed text (a+U+0308, alpha+U+0301, alpha+U+0345).
+- `KeyNormalisationTest.test_every_rule_but_none_rejects_the_empty_string_and_non_nfc`: the non-NFC half is now
+  `E_CANON_STRING` for every rule, `none` included.
+- Everything else of the 360 old tests is expected to keep passing; if one fails after the implementation, tell the
+  coordinator. The tests that fail on the old code only for the new submodule are the vector loops and the runner.
+
+### What each new test class pins (the change it needs)
+
+Points 1-2. `RequestCodesTest`, `ErrorEnvelopeCodesTest`: `check_envelope` accepts `E_KEY_NORMALISATION` and `E_KEY_ENCODING` in
+   a `bad_request` (status 400) only; an `error` envelope refuses exactly: `E_ENVELOPE`, `E_DESCRIBE`, `E_JOB_UNKNOWN`,
+   `E_SLICE_AT_CELL`, `E_NAME_UNBOUND`, `E_SHORT_ID_AMBIGUOUS`, `E_KEY_NORMALISATION`, `E_KEY_ENCODING`,
+   `E_UNROOTED_INPUT`, `E_NAMESPACE_SUSPENDED` and the eight `E_CLASS_*`; every other code of 10.2 (but
+   `E_FOREIGN_UNAVAILABLE`, which has its own 502 rule) is allowed with status 500.
+Point 3. `KeyValueIsAStringFirstTest`: `check_key_normalisation` runs 3.5 first under every rule (`E_CANON_STRING` for a
+   control, NFD, unassigned code point; `E_CANON_LIMIT` over 1024 bytes); `none` accepts "" and any 3.5-valid string; every
+   other rule rejects ""; `nfc_strict` refuses NBSP, U+1680, U+2002-200A, U+2028, U+2029, U+202F, U+205F, U+3000 (and Cf)
+   itself, and U+0009-000D, U+0085, U+2000, U+2001 are 3.5's.
+Point 4. `UnknownRuleTest`: unknown rule `E_CLASS_MEMBER` in a class key, `E_SCHEMA` on a function argument (also `"none"`, and
+   on any type); a real rule on a declaration that may not carry one `E_CANON_TYPE`; empty `classes` `E_CANON_SET` (argument
+   and return). Mostly met by 0.5.0 already.
+Point 5. `DescribeStepsTest`: parse codes (`E_PARSE_JSON`, `E_PARSE_DUPLICATE_KEY`) before `E_DESCRIBE`; a wrong JSON type for any
+   string member is `E_DESCRIBE`, never an exception (RS-j: `"class": true`); `description` 1 to 1024 bytes valid by 3.5;
+   `same_as` ascending, unique, non-empty; the held class is found by `class_hash` and never by name (a class of the
+   answer's name with another hash is not held; one of another name with the right hash is); a class not held: steps 1-3
+   only; step 6 with `functions`.
+Point 6. `NestedObjectTest`: `object_json` and `object_id` of a key with class-typed keys hold the typed string scalar of the
+   nested encoding (`key/nested-object`); `describe` of such an object (vector `describe/object-class-typed-key`).
+Point 7. `KeyEncodingLimitTest`, `KeyEncodingFailuresTest`: 1024 bytes for the whole encoding (not characters), bounding
+   nested strings; every decoding failure `E_KEY_ENCODING` (calendar-invalid date, unreal instant, control, NFD,
+   unassigned inside a string).
+Point 8. `ShortIdTest`: `short_id` of anything but 64 lowercase ASCII hex digits is `E_CANON_HEX` (including a trailing line
+   feed and non-ASCII digits).
+
+### Unclear or pinned by reading
+
+- `check_describe(..., functions=<not iterable of descriptors>)`: the spec says nothing; the test pins `TypeError` or
+  `ValueError` (misuse, as for a `classes` that is not a mapping), not `E_DESCRIBE`.
+- A describe answer's `args` / `returns` shape in step 2 (the reference accepts any JSON for `returns` when no function is
+  held); the tests pin no wrong-type check for `returns` and none for `args == {}`.
+- 16.4 says "every code point assigned in Unicode 15.1"; the tests use U+0378 for "unassigned" and do not test
+  surrogates or noncharacters.
+- The 1024-byte limit of a key encoding is tested through `parse_key`/`object_json`/`object_id`; a call argument's own
+  3.5 code (`E_CANON_LIMIT` first) is not reachable through the library's API and is not tested.
