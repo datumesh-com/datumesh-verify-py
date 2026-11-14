@@ -2,7 +2,7 @@
 
 ## 0.5.0 (spec-0.5.0)
 
-Conforms to the Datumesh specification revision `spec-0.5.0` (spec commit `6d5633e`, to be tagged): all 1466 vectors, 818 run and 648 skipped (the formula kinds `formula`, `formula-eval`, `excel`, `decimal` and `call`, which belong to implementations of the dialect). Additions only: no hash of a `spec-0.4.3` object changes (no descriptor, receipt, cell or key document), and every input that 0.4.3 accepted keeps its result.
+Conforms to the Datumesh specification revision `spec-0.5.0` (spec commit `c8896ad`, to be tagged): all 1474 vectors, 818 run and 656 skipped (the formula kinds `formula`, `formula-eval`, `excel`, `decimal` and `call`, which belong to implementations of the dialect). Additions only: no hash of a `spec-0.4.3` object changes (no descriptor, receipt, cell or key document), and every input that 0.4.3 accepted keeps its result.
 
 Compatibility (spec-0.5.0, section 14, the parts that apply to verifier libraries): clients on libraries before their spec-0.5.0 releases reject a loopback mesh document of an unrooted host (`E_MESH_DOC`), and a loopback `poll` or `next` (`E_ENVELOPE`); they do not know the codes `E_UNROOTED_INPUT` and `E_NAMESPACE_SUSPENDED`. They also reject function descriptors with `classes`, `default` or `key_normalisation` (`E_SCHEMA`), envelopes with `resolved` or `shadows`, with `E_SHORT_ID_AMBIGUOUS`, or with the faults `E_FORMULA_KEY` and `E_FORMULA_DISPATCH_KEY` (`E_ENVELOPE`), and the vector kinds `class`, `normalisation`, `key`, `describe` and `define`. Publishers should wait for their consumers to upgrade before serving loopback URLs, class descriptors or resolved calls.
 

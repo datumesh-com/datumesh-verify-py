@@ -17,17 +17,17 @@ import datumesh
 class ConformanceTest(unittest.TestCase):
     def test_vector_count(self) -> None:
         counts = collections.Counter(v["kind"] for v in load_vectors())
-        # spec-0.5.0 (SPEC 14, 6d5633e): 1466 vectors; 818 for verifier libraries, the rest (call included) for
-        # implementations of the formula dialect. spec-0.4.3 had 1236 and 651; 7bed002 had 1426 and 778.
-        self.assertEqual(sum(counts.values()), 1466, counts)
+        # spec-0.5.0 (SPEC 14, c8896ad): 1474 vectors; 818 for verifier libraries, the rest (call included) for
+        # implementations of the formula dialect. spec-0.4.3 had 1236 and 651; 7bed002 had 1426 and 778; 6d5633e 1466 and 818 (c8896ad adds 8 dialect vectors).
+        self.assertEqual(sum(counts.values()), 1474, counts)
         self.assertEqual(len(verifier_vectors()), 818, counts)
         self.assertEqual(counts["licence"], 53, counts)  # 3 invalid new in spec-0.5.0
         self.assertEqual(counts["entitlement"], 17, counts)  # 6 new in spec-0.5.0
         self.assertEqual(counts["keys"], 31, counts)  # 17 for declarations (spec-0.4.3)
         self.assertEqual(counts["mesh"], 42, counts)  # 8 for loopback URLs, 1 for the describe endpoint
         self.assertEqual(counts["batch"], 11, counts)
-        self.assertEqual(counts["call"], 45, counts)
-        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 648, counts)  # 330 + 174 + 79 + 20 + 45
+        self.assertEqual(counts["call"], 51, counts)
+        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 656, counts)  # 331 + 175 + 79 + 20 + 51
         self.assertEqual(counts["unit"], 13, counts)
         self.assertEqual(counts["envelope"], 168, counts)  # 25 new in spec-0.5.0
         self.assertEqual(counts["slice"], 18, counts)
