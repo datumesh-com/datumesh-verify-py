@@ -213,7 +213,8 @@ def run_vector(v: Dict[str, Any]) -> Dict[str, Any]:
             out.update(decoded=datumesh.parse_key(v["input"]))
             if "class_hash" in v:
                 out.update(object=json.loads(datumesh.object_json(v["input"], v["class_hash"])),
-                           object_id=datumesh.object_id(v["input"], v["class_hash"]))
+                           object_id=datumesh.object_id(v["input"], v["class_hash"]),
+                           class_hash=v["class_hash"])  # echoed, as the reference's output form has it
         elif kind == "describe":  # spec-0.5.0 (16.8): no output; the code of a failure
             res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))
             if not res.ok:

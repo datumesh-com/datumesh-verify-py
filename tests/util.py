@@ -91,7 +91,7 @@ OUTPUTS = {
     # define: the descriptor's canonical text and function hash
     "class": ["flattened", "class_hash"],
     "normalisation": [],
-    "key": ["decoded", "object", "object_id"],  # object and object_id when the vector has a class_hash (6d5633e)
+    "key": ["decoded", "object", "object_id", "class_hash"],  # object and object_id when the vector has a class_hash (6d5633e); class_hash echoed, as the reference's output form has it
     "describe": [],
     "define": ["canonical", "sha256"],
 }
