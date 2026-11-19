@@ -19,25 +19,25 @@ class ConformanceTest(unittest.TestCase):
         counts = collections.Counter(v["kind"] for v in load_vectors())
         # spec-0.5.0 (SPEC 14, c8896ad): 1474 vectors; 818 for verifier libraries, the rest (call included) for
         # implementations of the formula dialect. spec-0.4.3 had 1236 and 651; 7bed002 had 1426 and 778; 6d5633e 1466 and 818 (c8896ad adds 8 dialect vectors).
-        self.assertEqual(sum(counts.values()), 1569, counts)  # spec-0.6.0 (640898c) adds 90, 941d9b5 five more
-        self.assertEqual(len(verifier_vectors()), 902, counts)  # 84 new for verifier libraries (79 + 5), 11 call
+        self.assertEqual(sum(counts.values()), 1711, counts)  # spec-0.6.0 (640898c) adds 90, 941d9b5 five more, 0.6.1 142
+        self.assertEqual(len(verifier_vectors()), 1024, counts)  # 84 new for verifier libraries (79 + 5), 11 call; 0.6.1: 122
         self.assertEqual(counts["licence"], 53, counts)  # 3 invalid new in spec-0.5.0
         self.assertEqual(counts["entitlement"], 17, counts)  # 6 new in spec-0.5.0
         self.assertEqual(counts["keys"], 31, counts)  # 17 for declarations (spec-0.4.3)
         self.assertEqual(counts["mesh"], 47, counts)  # 8 for loopback URLs, 1 for the describe endpoint
         self.assertEqual(counts["batch"], 11, counts)
         self.assertEqual(counts["call"], 62, counts)  # 11 new in spec-0.6.0 (digit-led words)
-        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 667, counts)  # 331 + 175 + 79 + 20 + 62
+        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 687, counts)  # 331 + 175 + 79 + 20 + 62; 0.6.1: 17 + 3 more
         self.assertEqual(counts["unit"], 13, counts)
-        self.assertEqual(counts["envelope"], 209, counts)  # 25 new in spec-0.5.0, 36 in spec-0.6.0, 5 more in 941d9b5
+        self.assertEqual(counts["envelope"], 218, counts)  # 25 new in spec-0.5.0, 36 in spec-0.6.0, 5 more in 941d9b5, 9 in 0.6.1
         self.assertEqual(counts["slice"], 18, counts)
-        self.assertEqual(counts["function"], 72, counts)  # spec-0.5.0: key_normalisation, 4 for the library findings
+        self.assertEqual(counts["function"], 76, counts)  # spec-0.5.0: key_normalisation, 4 for the library findings; 0.6.1: 4
         # spec-0.5.0: the new kinds, all run by verifier libraries
-        self.assertEqual(counts["class"], 45, counts)  # 12 valid, 33 invalid
+        self.assertEqual(counts["class"], 50, counts)  # 12 valid, 33 invalid; spec-0.6.1 adds 5 (2 valid, 3 invalid)
         self.assertEqual(counts["normalisation"], 24, counts)  # 9 valid, 15 invalid
         self.assertEqual(counts["key"], 17, counts)  # 7 valid, 10 invalid
-        self.assertEqual(counts["describe"], 46, counts)  # 6 valid, 18 invalid; spec-0.6.0 adds 22
-        self.assertEqual(counts["define"], 7, counts)  # 3 valid, 4 invalid
+        self.assertEqual(counts["describe"], 65, counts)  # 6 valid, 18 invalid; spec-0.6.0 adds 22; spec-0.6.1 adds 19
+        self.assertEqual(counts["define"], 35, counts)  # 3 valid, 4 invalid; spec-0.6.1 adds 28 (10 valid)
         # 30 slice-lineage receipt vectors (13 valid, 17 invalid); invalid/receipt-slice is from spec-0.1
         lineage = [v for v in vectors_of("receipt") if v["id"].startswith(("receipt/slice-", "invalid/receipt-slice-"))]
         self.assertEqual((len(lineage), sum(v["valid"] for v in lineage)), (30, 13), counts)

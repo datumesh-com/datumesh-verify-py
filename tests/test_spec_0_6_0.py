@@ -58,7 +58,9 @@ def vector(vid: str) -> Dict[str, Any]:
 
 
 def new_vectors(kind: Optional[str] = None) -> List[Dict[str, Any]]:
-    return [v for v in load_vectors() if "spec-0.6.0" in v.get("description", "") and (kind is None or v["kind"] == kind)]
+    # spec-0.6.1 vectors are the next release's (test_spec_0_6_1.py), even where a description cites spec-0.6.0
+    return [v for v in load_vectors() if "spec-0.6.0" in v.get("description", "")
+            and not v.get("description", "").startswith("spec-0.6.1") and (kind is None or v["kind"] == kind)]
 
 
 def edit(obj: Any, path: Any, value: Any = DROP) -> Any:
@@ -80,8 +82,8 @@ def edit(obj: Any, path: Any, value: Any = DROP) -> Any:
 class NewVectorsTest(unittest.TestCase):
     def test_counts_of_new_vectors(self) -> None:
         counts = collections.Counter(v["kind"] for v in new_vectors())
-        # spec-0.6.0 (640898c): 90 new vectors; 941d9b5 adds five envelope vectors: 95 new, 1569 in all
-        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 1569)
+        # spec-0.6.0 (640898c): 90 new vectors; 941d9b5 adds five envelope vectors: 95 new; spec-0.6.1 adds 142: 1711 in all
+        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 1711)
         self.assertEqual(counts["receipt"], 16, counts)  # 2 valid, 14 invalid
         self.assertEqual(counts["envelope"], 41, counts)  # 36, and 5 more in 941d9b5
         self.assertEqual(counts["describe"], 22, counts)
@@ -144,11 +146,11 @@ class NewVectorsTest(unittest.TestCase):
 
 class SurfaceTest(unittest.TestCase):
     def test_versions(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.6.0")
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.0")
+        self.assertEqual(datumesh.__version__, "0.6.1")
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.1")
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertRegex(text, r'(?m)^version = "0\.6\.0"$')
-        self.assertIn("spec-0.6.0", text)
+        self.assertRegex(text, r'(?m)^version = "0\.6\.1"$')
+        self.assertIn("spec-0.6.1", text)
 
     def test_trust_has_relayed_fifth(self) -> None:
         self.assertEqual(datumesh.TRUST, ("primary", "verified", "unverified", "computed", "relayed"))
