@@ -19,6 +19,8 @@ PROTO = "datumesh/1"
 
 RECEIPT_MEMBERS = ("asof", "cell", "computed_by", "inputs", "issued", "licence", "proto", "publisher",
                    "sig", "summary", "tx", "type", "valid", "value")
+#: spec-0.6.0 (8.1): the receipt member a stored receipt may have, and only with empty inputs.
+RECEIPT_OPTIONAL = ("source",)
 
 
 def _sorted(names: Iterable[str]) -> List[str]:
@@ -379,9 +381,9 @@ def function_canonical(v: Dict[str, Any], path: str = "$") -> None:
 
 
 def receipt_structure(v: Any, path: str = "$") -> None:
-    """SPEC 10.1 step 2."""
-    require_object(v, path, RECEIPT_MEMBERS)
-    for name in RECEIPT_MEMBERS:  # already in JCS order
+    """SPEC 10.1 step 2 (``source`` since spec-0.6.0: only with empty inputs, its shape checked here)."""
+    require_object(v, path, RECEIPT_MEMBERS, RECEIPT_OPTIONAL)
+    for name in _sorted(v):  # JCS order
         p = _child(path, name)
         item = v[name]
         if name == "cell":
@@ -393,10 +395,42 @@ def receipt_structure(v: Any, path: str = "$") -> None:
         elif name == "value":
             if not isinstance(item, (str, bool)):
                 fail("E_SCHEMA", "value must be a string or a boolean", p)
+        elif name == "source":
+            if v["inputs"]:
+                fail("E_SCHEMA", "source is a member only of a receipt with no inputs (a stored receipt)", p)
+            _source_structure(item, p, v["cell"]["ns"])
         else:
             require_string(item, p, name)
             if name == "proto" and item != PROTO:
                 fail("E_SCHEMA", f"proto must be {PROTO!r}", p)
+
+
+#: The members a receipt's ``source`` has (SPEC 8.1, spec-0.6.0): required, then optional.
+SOURCE_REQUIRED = ("name", "retrieved", "url")
+SOURCE_OPTIONAL = ("sha256", "takeover")
+
+
+def _source_structure(v: Any, path: str, ns: str) -> None:
+    """``source`` (SPEC 8.1, spec-0.6.0), step 2: exactly its members, strings where strings are due, and a name
+    that is not the publisher's own host (a publisher does not relay itself)."""
+    require_object(v, path, SOURCE_REQUIRED, SOURCE_OPTIONAL)
+    for name in _sorted(v):
+        require_string(v[name], _child(path, name), name)
+    if v["name"] == lx.host_of(ns):
+        fail("E_SCHEMA", "source.name is the publisher's own host: a publisher does not relay itself",
+             _child(path, "name"))
+
+
+def _source_canonical(v: Dict[str, Any], path: str) -> None:
+    """``source`` (SPEC 8.1, spec-0.6.0), step 3, in member order: name, retrieved, sha256, takeover, url."""
+    c = _child
+    lx.check_dns_name(v["name"], c(path, "name"))
+    lx.check_instant(v["retrieved"], c(path, "retrieved"))
+    if "sha256" in v:
+        lx.check_hex(v["sha256"], 64, c(path, "sha256"))
+    if "takeover" in v:
+        lx.check_https_url(v["takeover"], c(path, "takeover"))
+    lx.check_https_url(v["url"], c(path, "url"))
 
 
 def receipt_canonical(v: Dict[str, Any], path: str = "$") -> None:
@@ -410,6 +444,8 @@ def receipt_canonical(v: Dict[str, Any], path: str = "$") -> None:
     lx.check_licence(v["licence"], c(path, "licence"))
     lx.check_namespace(v["publisher"], c(path, "publisher"))
     lx.check_hex(v["sig"], 128, c(path, "sig"))
+    if "source" in v:  # since spec-0.6.0, between sig and summary (JCS order)
+        _source_canonical(v["source"], c(path, "source"))
     lx.check_text(v["summary"], c(path, "summary"), lx.LIMIT_SUMMARY)
     if v["summary"] == "":
         fail("E_CANON_STRING", "summary must not be empty", c(path, "summary"))
@@ -440,6 +476,8 @@ def receipt_consistency(v: Dict[str, Any], path: str = "$") -> None:
             fail("E_VALID_MISMATCH", "valid-time arguments are dates, instants or strings", p)
     if not (v["tx"] <= v["asof"] <= v["issued"]):
         fail("E_TIME_ORDER", "requires tx <= asof <= issued", path)
+    if "source" in v and not v["source"]["retrieved"] <= v["issued"]:  # spec-0.6.0, 8.2
+        fail("E_TIME_ORDER", "with a source, retrieved <= issued", f"{path}.source.retrieved")
 
 
 # ---------------------------------------------------------------- slice objects and manifests (spec-0.4.0)

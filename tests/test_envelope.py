@@ -13,7 +13,8 @@ import datumesh
 from datumesh import EnvelopeResult, check_envelope
 
 STATUS = {"ok": [200], "stale": [200], "not_covered": [404], "unlicensed": [403], "payment_required": [402],
-          "rate_limited": [429], "bad_request": [400], "error": list(range(500, 600)), "pending": [202]}
+          "rate_limited": [429], "bad_request": [400], "error": list(range(500, 600)), "pending": [202],
+          "scenario": [200]}  # spec-0.6.0 (5.9)
 PROBE_STATUSES = [100, 200, 201, 202, 204, 301, 302, 304, 400, 401, 402, 403, 404, 409, 429, 499, 500, 503, 599, 600, 0, -200]
 
 PRIMARY = next(v for v in vectors_of("envelope", True) if v["id"] == "envelope/ok-primary")

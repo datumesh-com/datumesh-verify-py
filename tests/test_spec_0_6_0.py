@@ -189,7 +189,7 @@ class SurfaceTest(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("0.6.0", changelog)
         # the release-notes line of C2, in substance
-        self.assertRegex(changelog, r"(?s)unverifiable by clients on core < 0\.4\.0 or datumesh < 0\.6\.0")
+        self.assertRegex(changelog, r"(?s)unverifiable by clients on core < 0\.3\.9 or datumesh < 0\.6\.0")  # DEF-60
         self.assertRegex(changelog, r"every receipt signed before them verifies unchanged")
 
 
@@ -430,7 +430,7 @@ SREQ = SCENARIO["request"]
 
 
 def scen(body: Any, request: Dict[str, Any] = SREQ, status: int = 200) -> Any:
-    text = body if isinstance(body, str) else json.dumps(body)
+    text = body if isinstance(body, (str, bytes)) else json.dumps(body)
     return datumesh.check_envelope(status, text, SKEYS, request)
 
 
@@ -472,7 +472,7 @@ class ScenarioResultTest(unittest.TestCase):
                 continue
             res = datumesh.check_envelope(v["status"], v["input"], env_keys(v["keys"]), v["request"])
             self.assertIsNone(res.scenario, v["id"])
-            self.assertIsNone(res.cycle if v["id"] not in ("envelope/error-cycle",) else None, v["id"])
+            self.assertEqual(res.cycle, json.loads(v["input"]).get("cycle"), v["id"])  # the cycle vectors carry one
 
     def test_slice_override_scenario(self) -> None:
         res = datumesh.check_envelope(200, SLICE_SCENARIO["input"], env_keys(SLICE_SCENARIO["keys"]),

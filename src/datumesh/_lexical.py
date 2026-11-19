@@ -228,6 +228,15 @@ def check_licence(s: str, path: Optional[str]) -> None:
             fail("E_CANON_LIMIT", f"licence identifier longer than {LIMIT_LICENCE_SPDX} characters", path)
 
 
+def check_https_url(s: str, path: Optional[str]) -> None:
+    """An ``https://`` URL by the licence URL rule (SPEC 8.1, spec-0.6.0 ``source.url`` and ``source.takeover``):
+    not https or not printable ASCII without spaces is E_CANON_LICENCE, then more than 512 characters E_CANON_LIMIT."""
+    if not isinstance(s, str) or not s.startswith("https://") or not _URL_REST.fullmatch(s[8:]):
+        fail("E_CANON_LICENCE", "a URL is https:// followed by printable ASCII without spaces", path)
+    if len(s) > LIMIT_LICENCE_URL:
+        fail("E_CANON_LIMIT", f"URL longer than {LIMIT_LICENCE_URL} characters", path)
+
+
 def check_key_ref(s: str, path: Optional[str]) -> None:
     """``<host>#<key id>`` (SPEC 9.1): the host is a DNS name (E_CANON_NAME), the id 16 lowercase hex (E_CANON_HEX)."""
     host, sep, kid = s.partition("#")

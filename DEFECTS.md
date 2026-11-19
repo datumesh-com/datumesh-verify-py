@@ -1354,13 +1354,56 @@ array breaks neither rule as written.
 **Proposed wording (7).** "... an array of full class names, ascending and unique, of at least one (`E_CANON_SET`
 when empty)."
 
+## DEF-59. 10.2: the table places E_WHATIF_UNSUPPORTED and E_WHATIF_NO_SOLUTION before E_SHORT_ID_AMBIGUOUS
+
+**Problem.** The 10.2 table of spec commit 05172a4 lists `E_KEY_ENCODING`, `E_WHATIF_UNSUPPORTED`, `E_WHATIF_NO_SOLUTION`,
+`E_SHORT_ID_AMBIGUOUS`, `E_DESCRIBE`, in that order. `test_error_codes_in_10_2_order` (tests/test_spec_0_6_0.py) expects
+the two codes after `E_DESCRIBE`, as an assumption made before the text landed (see the open points at the end).
+
+**Resolution (this library).** The table's order (`ERROR_CODES`). The test's assertion is left as it is and fails until
+the test or the table is settled.
+
+## DEF-60. 14 (spec-0.6.0): the release line names core < 0.4.0; the contract says core 0.3.9
+
+**Problem.** Section 14 and the release-notes line of C2 say "core < 0.4.0". The contract (C2, the Rust versions) gives
+`datumesh-core` 0.3.9 for additions only.
+
+**Resolution (this library).** The CHANGELOG line and the test that pins it use core < 0.3.9, as the coordinator's
+decision. The spec text itself is unchanged here.
+
+## DEF-61. 5.5: the canonical form of a call in a cycle's path is not stated
+
+**Problem.** `cycle.path` holds "each a canonical call string (5.8)". 5.8 gives the call grammar and its checks, but not
+which spelling is canonical: labels or positions, the order of labelled arguments, the quoting of strings.
+
+**Resolution (this library).** A call string is canonical when its callee is a qualified name (optionally pinned) and
+every argument is labelled `name: value`, the labels ascending and each once, quoting as written. The tests' valid paths
+and their refusal of out-of-order labels agree with this reading. The spec should say it.
+
+## DEF-62. 5.9: when E_WHATIF_UNSUPPORTED and E_SLICE_MEMBER are a bad_request's
+
+**Problem.** 5.9 names `bad_request` for a `solve` the mesh does not offer and for "a parse or override error", and 10.2
+gives `E_WHATIF_UNSUPPORTED` as a whatif bad_request, but no text says which request forms carry them.
+
+**Resolution (this library).** `E_WHATIF_UNSUPPORTED` is accepted in a `bad_request` only when the request had `solve`;
+`E_SLICE_MEMBER` in a `bad_request` only when it had `overrides`. A `solve` is a whatif request even without overrides,
+but a request with `solve` and no `overrides` member is refused as a caller error (solve needs overrides, possibly empty).
+
+## DEF-63. 5.9: an empty `overrides` without `solve`
+
+**Problem.** 5.9 says `overrides` "may be empty only when `solve` is present". The tests send a request description with
+`overrides: []` and no `solve` and expect `E_ENVELOPE` from the envelope (test_spec_0_6_0, `ScenarioRefusalsTest.test_solved`),
+not a caller error. Read as a rule of the description, it would be a malformed description (`ValueError`).
+
+**Resolution (this library).** The description takes an empty `overrides` without `solve` and the envelope is refused
+(`E_ENVELOPE`, a `scenario` without a request to answer). The spec should say which of the two it is.
+
 ## Open points of the spec-0.6.0 tests (spec text not yet written at 640898c)
 
 These are assumptions the tests in `tests/test_spec_0_6_0.py` make where the contract and the vectors are silent; the
 spec text should settle each.
 
-- **Position of the new codes in 10.2.** The tests assume `E_WHATIF_UNSUPPORTED`, `E_WHATIF_NO_SOLUTION` are appended
-  after `E_DESCRIBE`, in that order (as spec-0.5.0 appended its fourteen). `test_codes_are_the_table_of_10_2` compares
+- **Position of the new codes in 10.2.** Settled by the table of 05172a4, which differs from this assumption: see DEF-59. `test_codes_are_the_table_of_10_2` compares
   `ERROR_CODES` with the table once the text lands.
 - **`FAULT_CODES`.** It is asserted unchanged (the eight formula faults, which are never error codes); a `not_covered`
   envelope's `fault` may also be `E_WHATIF_NO_SOLUTION`, with `overrides` in the request.

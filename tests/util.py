@@ -98,7 +98,7 @@ OUTPUTS = {
 
 #: The known endpoints of SPEC 9.6.
 MESH_ENDPOINTS = ("blob", "cell", "cells", "descriptor", "explain", "find", "jobs", "manifest", "receipt", "slice",
-                  "verify", "versions", "describe")  # versions: spec-0.4.2; describe: spec-0.5.0
+                  "verify", "versions", "describe", "whatif")  # versions: spec-0.4.2; describe: spec-0.5.0; whatif: 0.6.0
 
 
 def mesh_outputs(v: Dict[str, Any]) -> Dict[str, Any]:

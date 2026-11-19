@@ -37,6 +37,8 @@ class VerifyResult:
     ``E_EVAL_UNAVAILABLE``, ``"$.inputs"`` with ``E_INPUT_SUPERSEDED``, or None.
     ``blob_checked``: True only when blob content was supplied and step 7.7 ran
     and passed (the level and the code are unchanged).
+    ``source`` (spec-0.6.0, 8.1): the receipt's ``source`` object when ok and the receipt has one, else None. It is
+    the signer's statement about where the value was taken from; verification does not fetch its ``url``.
     """
 
     ok: bool
@@ -47,6 +49,7 @@ class VerifyResult:
     detail: str
     path: Optional[str]
     blob_checked: bool = False
+    source: Optional[Dict[str, Any]] = None
 
 
 def load(obj: Any, path: str = "$") -> Any:
@@ -349,7 +352,7 @@ def verify(receipt: Any, keys: Any, recompute: Optional[Mapping[str, Any]] = Non
             check_blob_content(r, bytes(blob))
             detail += "; blob content matches"
             checked = True
-        return VerifyResult(True, code, level, h, r["computed_by"], detail, path, checked)
+        return VerifyResult(True, code, level, h, r["computed_by"], detail, path, checked, r.get("source"))
     except DatumeshError as e:
         h = h or getattr(e, "receipt_hash", None)
         return VerifyResult(False, e.code, None, h, None, e.detail, e.path)

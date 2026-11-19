@@ -5,6 +5,7 @@ verification result. Strict-JSON failures keep their own codes."""
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, Union
 
@@ -12,22 +13,29 @@ from . import _lexical as lx
 from . import _model
 from ._classes import class_hash, validate_class
 from ._errors import DatumeshError
-from ._json import jcs_bytes
+from ._json import NumberText, jcs_bytes, number_tree
 from ._normalisation import check_key_normalisation
 from ._objectkey import format_key, object_json, parse_key
 from ._verify import load
 
 CLASS_MEMBERS = ("class", "class_hash", "descriptor", "kind", "methods")
 METHOD_MEMBERS = ("args", "fn", "fn_hash", "returns")
+#: spec-0.6.0 (16.8): a method entry and a function answer may carry these; ``tests`` and ``source`` since spec-0.6.0.
+METHOD_OPTIONAL = ("description", "source", "tests")
+FUNCTION_MEMBERS = ("args", "fn", "fn_hash", "kind", "returns")
+FUNCTION_OPTIONAL = ("description", "source", "tests")
 OBJECT_MEMBERS = ("call", "kind", "methods", "object", "object_id", "short_id")
 DESCRIPTION_LIMIT = 1024
+TEST_MEMBERS = ("branches", "count", "counterexamples", "covered")
+SOURCE_MEMBERS = ("name", "relayed_by", "takeover")
+_INTEGER = re.compile(r"0|[1-9][0-9]*")
 
 
 @dataclass(frozen=True)
 class DescribeResult:
     """The outcome of :func:`check_describe`. ``ok`` and ``code`` (``"OK"``, ``"E_DESCRIBE"``, ``"E_PARSE_JSON"`` or
-    ``"E_PARSE_DUPLICATE_KEY"``); ``detail`` says what failed; ``path`` where; ``kind`` (``"class"`` or
-    ``"object"``) when the answer is ok, else None."""
+    ``"E_PARSE_DUPLICATE_KEY"``); ``detail`` says what failed; ``path`` where; ``kind`` (``"class"``, ``"object"``
+    or, since spec-0.6.0, ``"function"``) when the answer is ok, else None."""
 
     ok: bool
     code: str
@@ -86,6 +94,63 @@ def _description(v: Any, path: str) -> None:
                    "bytes", path) from None
 
 
+def _node(tree: Any, *keys: str) -> Any:
+    for k in keys:
+        if not isinstance(tree, dict):
+            return None
+        tree = tree.get(k)
+    return tree
+
+
+def _literal(tree: Any, *keys: str) -> Optional[str]:
+    """The source text of the number at ``keys`` of ``tree`` (``number_tree`` of the answer's text), None when the
+    answer was given parsed (then an integer is a Python int), "" when what is there is not a number."""
+    if tree is None:
+        return None
+    node = _node(tree, *keys)
+    return str(node) if isinstance(node, NumberText) else ""
+
+
+def _tests(v: Any, tree: Any, keys: Tuple[str, ...], path: str) -> None:
+    """``tests`` (SPEC 16.8, spec-0.6.0): exactly four integers (5.5's integer rule: ``1.0`` and ``1e0`` are not
+    integers), ``covered`` at most ``branches``."""
+    if not isinstance(v, dict) or set(v) != set(TEST_MEMBERS):
+        raise _Bad("tests has exactly branches, count, counterexamples and covered", path)
+    for name in TEST_MEMBERS:
+        lit = _literal(tree, *keys, "tests", name)
+        x = v[name]
+        if lit is None:
+            ok = type(x) is int and x >= 0
+        else:
+            ok = bool(_INTEGER.fullmatch(lit))
+        if not ok:
+            raise _Bad("a test count is a non-negative integer (5.5)", f"{path}.{name}")
+    if v["covered"] > v["branches"]:
+        raise _Bad("covered is at most branches", f"{path}.covered")
+
+
+def _relay_source(v: Any, path: str) -> None:
+    """``source`` (SPEC 16.8, spec-0.6.0): exactly name (the source's DNS name), relayed_by (the mesh's own host) and
+    takeover (an https URL), all three required."""
+    if not isinstance(v, dict) or set(v) != set(SOURCE_MEMBERS):
+        raise _Bad("source has exactly name, relayed_by and takeover", path)
+    for member in ("name", "relayed_by"):
+        _dns(v[member], f"{path}.{member}", "source's name and relayed_by are DNS names (2.1)")
+    try:
+        lx.check_https_url(v["takeover"], f"{path}.takeover")
+    except DatumeshError:
+        raise _Bad("source's takeover is an https URL", f"{path}.takeover") from None
+
+
+def _dns(v: Any, path: str, what: str) -> None:
+    if not isinstance(v, str):
+        raise _Bad(what, path)
+    try:
+        lx.check_dns_name(v, path)
+    except DatumeshError:
+        raise _Bad(what, path) from None
+
+
 def _held_classes(classes: Mapping[str, Any]) -> Dict[str, Tuple[str, Dict[str, Any]]]:
     """The held class descriptors by their class hash: (name, flattened descriptor). A held descriptor that is not a
     valid class descriptor is not held."""
@@ -118,7 +183,7 @@ def _held_functions(functions: Optional[Iterable[Any]]) -> Dict[str, Dict[str, A
 
 
 def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]],
-                  functions: Dict[str, Dict[str, Any]]) -> None:
+                  functions: Dict[str, Dict[str, Any]], tree: Any = None) -> None:
     _exact(a, CLASS_MEMBERS, (), "a class answer")
     name = _class_name(a["class"], "class")
     h = _hex64(a["class_hash"], "class_hash")
@@ -141,7 +206,7 @@ def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]]
         mp = f"methods.{m}"
         if not isinstance(entry, dict):
             raise _Bad("a method entry is an object", mp)
-        _exact(entry, METHOD_MEMBERS, ("description",), mp)
+        _exact(entry, METHOD_MEMBERS, METHOD_OPTIONAL, mp)
         if entry["fn"] != f"{name}/{m}":
             raise _Bad("a method's fn is <class>/<method>", f"{mp}.fn")
         if entry["fn_hash"] != desc["methods"][m]:
@@ -152,6 +217,10 @@ def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]]
             raise _Bad("returns is a type", f"{mp}.returns")
         if "description" in entry:
             _description(entry["description"], f"{mp}.description")
+        if "tests" in entry:
+            _tests(entry["tests"], tree, ("methods", m), f"{mp}.tests")
+        if "source" in entry:
+            _relay_source(entry["source"], f"{mp}.source")
     # step 5 and 6: against the held class (found by its hash), and the method functions held by fn_hash
     if h in held:
         _, held_desc = held[h]
@@ -210,6 +279,47 @@ def _call_literal(v: Dict[str, Any]) -> str:
         return quoted
     out: str = value
     return out
+
+
+def _function_answer(a: Dict[str, Any], functions: Dict[str, Dict[str, Any]], tree: Any = None) -> None:
+    """A function answer (SPEC 16.8, spec-0.6.0): exactly kind, fn, fn_hash, args and returns, and optionally
+    description, tests and source. With its descriptor held (found by fn_hash), args (all of them) and returns are
+    the descriptor's signature's (step 6)."""
+    _exact(a, FUNCTION_MEMBERS, FUNCTION_OPTIONAL, "a function answer")
+    if not isinstance(a["fn"], str):
+        raise _Bad("fn is a function name (2.3)", "fn")
+    try:
+        lx.check_function_name(a["fn"], "fn")
+    except DatumeshError:
+        raise _Bad("fn is a function name (2.3)", "fn") from None
+    fh = _hex64(a["fn_hash"], "fn_hash")
+    if not isinstance(a["args"], dict):
+        raise _Bad("args is an object", "args")
+    if not isinstance(a["returns"], (str, dict)):
+        raise _Bad("returns is a type", "returns")
+    sig = {"args": a["args"], "returns": a["returns"]}
+    try:
+        _model._signature_structure(sig, "signature")
+    except DatumeshError:
+        raise _Bad("args and returns are a signature's (7)", "args") from None
+    for name, decl in a["args"].items():
+        if decl["type"] not in lx.TYPES:
+            raise _Bad("an argument's type is a type name", f"args.{name}.type")
+    returns_type = a["returns"] if isinstance(a["returns"], str) else a["returns"].get("type")
+    if returns_type not in lx.TYPES or returns_type == "number" and isinstance(a["returns"], str):
+        raise _Bad("returns is a type name, a number with its unit", "returns")
+    if "description" in a:
+        _description(a["description"], "description")
+    if "tests" in a:
+        _tests(a["tests"], tree, (), "tests")
+    if "source" in a:
+        _relay_source(a["source"], "source")
+    if fh in functions:
+        fs = functions[fh]["signature"]
+        if a["args"] != fs["args"]:
+            raise _Bad("args are the function's arguments, all of them", "args")
+        if a["returns"] != fs["returns"]:
+            raise _Bad("returns is the function's returns", "returns")
 
 
 def _object_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]]) -> None:
@@ -290,15 +400,21 @@ def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mappin
         data = load(answer)
         if not isinstance(data, dict):
             raise _Bad("an answer is an object")
+        # the source text of the numbers, when the answer is text: 1.0 and 1e0 are not integers (16.8)
+        tree = number_tree(answer) if isinstance(answer, (str, bytes, bytearray, memoryview)) else None
         kind = data.get("kind")
         if kind == "class":
-            _class_answer(data, held, fns)
+            _class_answer(data, held, fns, tree)
             return DescribeResult(True, "OK", "a class answer: its descriptor, hash and methods agree", None, "class")
         if kind == "object":
             _object_answer(data, held)
             return DescribeResult(True, "OK", "an object answer: its key, ids, call and methods agree", None,
                                   "object")
-        raise _Bad("kind is class or object", "kind")
+        if kind == "function":
+            _function_answer(data, fns, tree)
+            return DescribeResult(True, "OK", "a function answer: its signature agrees with the held descriptor, if "
+                                  "one is held", None, "function")
+        raise _Bad("kind is class, object or function", "kind")
     except _Bad as b:
         return DescribeResult(False, "E_DESCRIBE", b.detail, b.path, None)
     except DatumeshError as e:

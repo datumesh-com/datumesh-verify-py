@@ -31,6 +31,7 @@ MESH_ENDPOINTS: Dict[str, Tuple[Tuple[str, ...], bool]] = {
     "verify": ((), False),
     "versions": (("cell",), False),  # spec-0.4.2
     "describe": (("id",), False),  # spec-0.5.0
+    "whatif": ((), False),  # spec-0.6.0 (9.6): a read with overrides, no placeholders
 }
 
 LIMIT_URL = 512

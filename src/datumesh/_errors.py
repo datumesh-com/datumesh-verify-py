@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import NoReturn, Optional
 
-#: Every error code SPEC.md 10.2 defines, in the order of its table. The fourteen after ``E_FOREIGN_UNAVAILABLE``
+#: Every error code SPEC.md 10.2 defines, in the order of its table. The sixteen after ``E_FOREIGN_UNAVAILABLE``
 #: were added by spec-0.5.0: define and write codes, class codes, key codes, ``E_SHORT_ID_AMBIGUOUS`` and
 #: ``E_DESCRIBE``. None of them is a verification result. Two, ``E_EVAL_UNAVAILABLE`` and
 #: ``E_INPUT_SUPERSEDED``, are not failures: :func:`verify` reports them with success (SPEC 10.1 step 7.6).
@@ -74,6 +74,8 @@ ERROR_CODES: tuple[str, ...] = (
     "E_CLASS_OWNER",
     "E_KEY_NORMALISATION",
     "E_KEY_ENCODING",
+    "E_WHATIF_UNSUPPORTED",
+    "E_WHATIF_NO_SOLUTION",
     "E_SHORT_ID_AMBIGUOUS",
     "E_DESCRIBE",
 )

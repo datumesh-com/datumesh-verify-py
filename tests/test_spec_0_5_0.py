@@ -2008,8 +2008,8 @@ class VectorsThroughTheApiTest(unittest.TestCase):
 
 class ApiSurfaceTest(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.5.0")
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.5.0")
+        self.assertEqual(datumesh.__version__, "0.6.0")  # spec-0.6.0 bumped it
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.0")
 
     def test_public_names(self) -> None:
         names = ("DescribeResult", "FunctionDefinition", "ClassDefinition", "KEY_NORMALISATIONS", "RESOLUTION_KINDS",

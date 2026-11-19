@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.0 (spec-0.6.0)
+
+Conforms to the Datumesh specification revision `spec-0.6.0` (spec commit `05172a4`, to be tagged): the vectors of the revision (1564 in all; 897 run by verifier libraries, the 667 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, and every receipt signed before this revision verifies unchanged with its trust `primary`.
+
+A mesh that serves receipts with `source` is unverifiable by clients on core < 0.3.9 or datumesh < 0.6.0 (@datumesh/verify < 0.6.0); such receipts are new, and every receipt signed before them verifies unchanged.
+
+Compatibility (spec-0.6.0, section 14): clients on libraries before their spec-0.6.0 releases reject a receipt with `source` (`E_SCHEMA`), the trust value `relayed` (`E_ENVELOPE`), a `scenario` envelope and a `cycle` (`E_ENVELOPE`), a digit-led word in a request (`E_PARSE_URI`), and the describe additions (`E_DESCRIBE`). Publishers should wait for their consumers to upgrade before serving `source`, whatif or cycles.
+
+Added:
+
+- Receipt `source` (SPEC 8.1, 8.2, 10.1): an optional member of a stored receipt, only when `inputs` is empty, with `name`, `url` and `retrieved` (and optionally `sha256` and `takeover`). Its shape and rules are checked in 10.1's member order; `retrieved <= issued` is `E_TIME_ORDER`. `VerifyResult.source` exposes it.
+- Trust `relayed` (SPEC 5.5, step 6): the signer is the host of `cell.ns`, there are no inputs and the receipt has a `source`. `primary` now requires that there is no `source`; `TRUST` has `relayed` as its fifth value.
+- The whatif answer (SPEC 5.9): the request description takes `overrides` and `solve`; the `scenario` outcome is returned as `EnvelopeResult.scenario`, a `Scenario` (frozen; not a `VerifyResult` nor an `EnvelopeResult`, with no trust, receipt or hash). `ok`, `stale` and `pending` are refused for a whatif request, and `scenario` for any other. `MESH_ENDPOINTS` has `whatif`.
+- Cycles (SPEC 5.5, 15.12): `cycle` on an `error` envelope with `E_EVAL_UNAVAILABLE`, exposed as `EnvelopeResult.cycle`.
+- describe (SPEC 16.8): `tests` and `source` in a method entry; the function answer (`kind` `"function"`), checked against a held descriptor.
+- Codes (SPEC 10.2, in the table's order): `E_WHATIF_UNSUPPORTED` (a `bad_request`, when the request had `solve`) and `E_WHATIF_NO_SOLUTION` (the fault of a `not_covered` envelope to a request with `solve`). `ERROR_CODES` has 65, `FAULT_CODES` is unchanged.
+
+Changed:
+
+- `__version__` (`0.6.0`), `SPEC_VERSION` (`spec-0.6.0`).
+
+Earlier versions: see the git history and `DEFECTS.md`.
+
 ## 0.5.0 (spec-0.5.0)
 
 Conforms to the Datumesh specification revision `spec-0.5.0` (spec commit `c8896ad`, to be tagged): all 1474 vectors, 818 run and 656 skipped (the formula kinds `formula`, `formula-eval`, `excel`, `decimal` and `call`, which belong to implementations of the dialect). Additions only: no hash of a `spec-0.4.3` object changes (no descriptor, receipt, cell or key document), and every input that 0.4.3 accepted keeps its result.

@@ -14,7 +14,9 @@ licence entitlement check (:func:`check_entitlement`) and unrooted namespaces
 (:func:`parse_key`, :func:`object_id`, :func:`short_id`), describe answers (:func:`check_describe`) and
 define's check of a function (:func:`check_define`). It evaluates no
 function, formulas included: the evaluated value comes from the caller. Only
-:func:`fetch_keys` touches the network.
+:func:`fetch_keys` touches the network. Since spec-0.6.0: a receipt's ``source`` (:attr:`VerifyResult.source`),
+the trust value ``relayed``, a whatif request's answer as a :class:`Scenario` (never a receipt), a cycle of an
+error envelope (:attr:`EnvelopeResult.cycle`), and describe answers of functions (``kind`` ``"function"``).
 """
 
 from __future__ import annotations
@@ -26,7 +28,8 @@ from . import _classes, _lexical, _model, _units
 from ._classes import ClassDefinition, class_hash, define_class
 from ._define import FunctionDefinition, check_define
 from ._describe import DescribeResult, check_describe
-from ._envelope import RESOLUTION_KINDS, TRUST, BatchResult, EnvelopeResult, MemberResult, check_batch, check_envelope
+from ._envelope import (RESOLUTION_KINDS, TRUST, BatchResult, EnvelopeResult, MemberResult, Scenario, check_batch,
+                        check_envelope)
 from ._errors import ERROR_CODES, FAULT_CODES, FOREIGN_DETAILS, SUCCESS_CODES, DatumeshError, fail
 from ._json import jcs_bytes
 from ._keys import Declaration, Key, KeysResult, fetch_keys, key_id, keys_from_response
@@ -38,9 +41,9 @@ from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.5.0"
+SPEC_VERSION = "spec-0.6.0"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.
@@ -63,6 +66,7 @@ __all__ = [
     "FunctionDefinition",
     "KEY_NORMALISATIONS",
     "RESOLUTION_KINDS",
+    "Scenario",
     "check_define",
     "check_describe",
     "check_key_normalisation",

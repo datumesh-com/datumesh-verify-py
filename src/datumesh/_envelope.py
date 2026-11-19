@@ -22,7 +22,8 @@ RESOLUTION_KINDS: Tuple[str, ...] = ("alias", "default", "lookup", "method")
 #: on the outcomes that answer with a cell or refuse it, not on rate_limited, bad_request or pending.
 SHORT_CALL_MEMBERS: Tuple[str, ...] = ("resolved", "shadows")
 
-#: outcome -> (HTTP statuses, required members, optional members), SPEC 5.5.
+#: outcome -> (HTTP statuses, required members, optional members), SPEC 5.5. ``scenario`` (spec-0.6.0, 5.9) is the
+#: answer to a request with overrides; ``cycle`` (spec-0.6.0, 15.12) an error's path of calls.
 OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
     "ok": (range(200, 201), ("receipt", "trust"),
            ("superseded_by", "reason", "fn_hash") + SHORT_CALL_MEMBERS),
@@ -33,9 +34,18 @@ OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
     "payment_required": (range(402, 403), ("quote",), ("fn_hash",) + SHORT_CALL_MEMBERS),
     "rate_limited": (range(429, 430), ("retry_after_seconds",), ("fn_hash",)),
     "bad_request": (range(400, 401), ("error",), ("fn_hash",)),
-    "error": (range(500, 600), ("error",), ("detail", "fn_hash") + SHORT_CALL_MEMBERS),  # detail: spec-0.4.3
+    "error": (range(500, 600), ("error",), ("cycle", "detail", "fn_hash") + SHORT_CALL_MEMBERS),  # detail: 0.4.3
     "pending": (range(202, 203), ("estimate_seconds", "job", "poll", "request"), ()),  # spec-0.4.1
+    "scenario": (range(200, 201), ("scenario",), ("fn_hash", "resolved")),  # spec-0.6.0 (5.9)
 }
+#: spec-0.6.0 (5.9, 10.2): the codes of a whatif request. E_WHATIF_UNSUPPORTED is a bad_request's, when the request had
+#: solve; E_SLICE_MEMBER a bad_request's, when it had overrides; E_WHATIF_NO_SOLUTION the fault of a not_covered
+#: envelope, when it had solve. No error envelope carries the first or the last.
+WHATIF_UNSUPPORTED = "E_WHATIF_UNSUPPORTED"
+WHATIF_NO_SOLUTION = "E_WHATIF_NO_SOLUTION"
+SLICE_MEMBER = "E_SLICE_MEMBER"
+#: spec-0.6.0 (15.12): the fixes a cycle admits, in their order.
+CYCLE_FIXES: Tuple[str, ...] = ("asof", "lag", "step", "solver")
 #: A page of the slice endpoint (SPEC 5.6, spec-0.4.2): an ``ok`` with these members instead.
 PAGE_MEMBERS: Tuple[Tuple[str, ...], Tuple[str, ...]] = (("members", "slice"),
                                                          ("next", "fn_hash") + SHORT_CALL_MEMBERS)
@@ -55,7 +65,8 @@ BAD_REQUEST_CODES = frozenset((
 ERROR_OUTCOME_CODES = frozenset(c for c in ERROR_CODES
                                 if c not in ("E_ENVELOPE", "E_DESCRIBE", "E_JOB_UNKNOWN", "E_SLICE_AT_CELL",
                                              "E_NAME_UNBOUND", "E_UNROOTED_INPUT", "E_NAMESPACE_SUSPENDED",
-                                             "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING")
+                                             "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING",
+                                             "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION")
                                 and not c.startswith("E_CLASS_"))
 #: The codes a not_covered envelope may carry as ``error`` (5.5): E_NAME_UNBOUND, and since spec-0.5.0 the
 #: E_NAMESPACE_SUSPENDED of a refused cross-mesh import (9.9).
@@ -68,12 +79,32 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 _URL_REST = re.compile(r"[!-~]+")
 LIMIT_POLL = 512
 LIMIT_NEXT = 512
-#: The trust values (SPEC 5.5); ``computed`` since spec-0.4.2.
-TRUST = ("primary", "verified", "unverified", "computed")
+#: The trust values (SPEC 5.5); ``computed`` since spec-0.4.2; ``relayed`` since spec-0.6.0.
+TRUST = ("primary", "verified", "unverified", "computed", "relayed")
 MAX_SECONDS = 2 ** 53 - 1
 #: spec-0.4.3: a foreign mesh could not be reached; an ``error`` envelope's code, with ``detail``, at HTTP 502.
 FOREIGN = "E_FOREIGN_UNAVAILABLE"
 FOREIGN_STATUS = 502
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """A scenario (SPEC 5.9, spec-0.6.0): the value a cell would have under overrides. It is a statement of what-if,
+    not of fact: it is never signed, stored or served as the cell's value, so it has no trust, no receipt and no hash,
+    and it is not a :class:`VerifyResult` or an :class:`EnvelopeResult`.
+
+    ``cell`` is the cell asked (a dict, 4.4); ``type`` and ``value`` its result under the overrides; ``asof`` the
+    instant evaluated as of; ``overrides`` the request's overrides, canonical (value overrides as
+    ``{"cell", "value"}``, slice overrides as ``{"slice", "add", "remove"}``), sorted by id; ``solved``, present
+    exactly when the request had ``solve``, is ``{"vary": <cell>, "value": <number>}``, the value found.
+    """
+
+    cell: Dict[str, Any]
+    type: str
+    value: Union[str, bool]
+    asof: str
+    overrides: List[Dict[str, Any]]
+    solved: Optional[Dict[str, Any]] = None
 
 
 @dataclass(frozen=True)
@@ -107,7 +138,9 @@ class EnvelopeResult:
     endpoint, ``members`` (a :class:`MemberResult` per member, in order) and ``next``.
     ``error_detail`` (spec-0.4.3): with ``E_FOREIGN_UNAVAILABLE``, the envelope's ``detail`` (one of
     ``FOREIGN_DETAILS``: why the foreign mesh could not be reached); else None. (``detail`` is this result's
-    human-readable text, as before.)
+    human-readable text, as before.) Since spec-0.6.0: ``scenario``, a :class:`Scenario` for a ``scenario`` outcome
+    (the answer to a request with ``overrides``; never with a receipt, so ``trust`` and ``receipt_hash`` are None);
+    ``cycle``, the ``path`` and ``fixes`` of an ``error`` with ``E_EVAL_UNAVAILABLE``; else None.
     """
 
     ok: bool
@@ -128,6 +161,10 @@ class EnvelopeResult:
     error_detail: Optional[str] = None
     resolved: Optional[Dict[str, Any]] = None
     shadows: Optional[Dict[str, Any]] = None
+    #: spec-0.6.0: the scenario of a ``scenario`` outcome (else None); never with a receipt or a trust.
+    scenario: Optional[Scenario] = None
+    #: spec-0.6.0: the cycle of an ``error`` with E_EVAL_UNAVAILABLE (``path``, ``fixes``), else None.
+    cycle: Optional[Dict[str, Any]] = None
 
 
 @dataclass(frozen=True)
@@ -159,6 +196,8 @@ class _Request:
     mesh: Optional[str] = None
     after: Optional[Dict[str, Any]] = None
     extra: Dict[str, Any] = field(default_factory=dict)
+    overrides: Optional[List[Any]] = None  # spec-0.6.0: present exactly for a whatif request (5.9)
+    solve: Optional[str] = None  # spec-0.6.0: the vary cell id, when the whatif request had solve
 
 
 def _bad(detail: str, path: str) -> NoReturn:
@@ -277,11 +316,83 @@ def _shape_shadows(v: Any, path: str) -> None:
         _bad("shadows.reference is a class hash: 64 lowercase hex digits", f"{path}.reference")
 
 
+_CALL_CALLEE = re.compile(r"[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+(?:/[a-z][a-z0-9_]*)+(?:@[0-9a-f]{64})?")
+_CALL_NAME = re.compile(r"[a-z][a-z0-9_]*")
+_CALL_TOKEN = re.compile(r"[A-Za-z0-9_.:+\-]+")
+
+
+def _call_args(text: str) -> Optional[List[str]]:
+    """The argument names of a call's argument list (the text between the parentheses), each ``name: value``
+    with a quoted string (``""`` for a quote) or an unquoted token, in the text's order; None when the text is no
+    such list. Quotes are not checked beyond their balance: the values are the dialect's (5.8)."""
+    out: List[str] = []
+    i, n = 0, len(text)
+    if n == 0:
+        return out
+    while True:
+        m = _CALL_NAME.match(text, i)
+        if m is None or not text.startswith(": ", m.end()):
+            return None
+        out.append(m.group(0))
+        i = m.end() + 2
+        if i < n and text[i] == '"':
+            j = i + 1
+            while True:
+                if j >= n:
+                    return None
+                if text[j] == '"':
+                    if j + 1 < n and text[j + 1] == '"':
+                        j += 2
+                        continue
+                    break
+                j += 1
+            i = j + 1
+        else:
+            t = _CALL_TOKEN.match(text, i)
+            if t is None:
+                return None
+            i = t.end()
+        if i == n:
+            return out
+        if not text.startswith(", ", i):
+            return None
+        i += 2
+
+
+def _is_call(text: Any) -> bool:
+    """A canonical call string (SPEC 5.8, spec-0.6.0 15.12): a callee (a qualified name, optionally pinned), then
+    its arguments in parentheses, every one labelled, the labels in ascending order, each once."""
+    if not isinstance(text, str):
+        return False
+    head, paren, rest = text.partition("(")
+    if not paren or not rest.endswith(")") or _CALL_CALLEE.fullmatch(head) is None:
+        return False
+    names = _call_args(rest[:-1])
+    return names is not None and names == sorted(set(names)) and len(names) == len(set(names))
+
+
+def _cycle(v: Any, path: str) -> None:
+    """``cycle`` (SPEC 5.5, 15.12, spec-0.6.0): exactly ``path`` (at least two canonical calls, the first and the last
+    equal) and ``fixes`` (a non-empty array of distinct fixes, in the order asof, lag, step, solver)."""
+    if not isinstance(v, dict) or set(v) != {"path", "fixes"}:
+        _bad("cycle has exactly path and fixes", path)
+    p = v["path"]
+    if not isinstance(p, list) or len(p) < 2 or not all(_is_call(c) for c in p) or p[0] != p[-1]:
+        _bad("cycle.path is at least two canonical calls, the first and the last equal", f"{path}.path")
+    f = v["fixes"]
+    if not isinstance(f, list) or not f or not all(isinstance(x, str) and x in CYCLE_FIXES for x in f):
+        _bad("cycle.fixes is a non-empty array of asof, lag, step and solver", f"{path}.fixes")
+    order = [CYCLE_FIXES.index(x) for x in f]
+    if order != sorted(set(order)):
+        _bad("cycle.fixes are distinct, in the order asof, lag, step, solver", f"{path}.fixes")
+
+
 def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, member: bool = False,
-             mesh: Optional[str] = None) -> Dict[str, Any]:
+             mesh: Optional[str] = None, whatif: bool = False, solve: bool = False) -> Dict[str, Any]:
     """Step 2: the members against the table and rules of SPEC 5.5 (and 5.6 at the slice endpoint, where
     ``ok`` is a page; ``member``: a page's member, an ``ok`` or ``stale`` envelope). ``numbers`` holds the
-    source text of the top-level members that are JSON numbers."""
+    source text of the top-level members that are JSON numbers. ``whatif``: the request had overrides, ``solve``:
+    it had solve (spec-0.6.0, 5.9)."""
     if not isinstance(env, dict):
         _bad("an envelope is a JSON object", path)
     if "outcome" not in env:
@@ -291,7 +402,7 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         _bad(f"outcome is one of {', '.join(OUTCOMES)}", f"{path}.outcome")
     if member and outcome not in ("ok", "stale"):
         _bad("a slice member is an ok or stale envelope", path)
-    if at_slice and not member and outcome in ("stale", "pending"):
+    if at_slice and not member and outcome in ("stale", "pending", "scenario"):
         _bad(f"{outcome} is not an answer of the slice endpoint", f"{path}.outcome")
     if at_slice and not member and outcome == "ok":
         required, optional = PAGE_MEMBERS
@@ -310,6 +421,8 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         _bad("not_covered carries fault or error, not both", f"{path}.error")
     if (env.get("error") == FOREIGN) != ("detail" in env):  # spec-0.4.3
         _bad("detail is present exactly when error is E_FOREIGN_UNAVAILABLE", f"{path}.detail")
+    if "cycle" in env and env.get("error") != "E_EVAL_UNAVAILABLE":  # spec-0.6.0 (15.12)
+        _bad("cycle is present only with E_EVAL_UNAVAILABLE", f"{path}.cycle")
     for name in sorted(env):  # JCS order (all names are ASCII)
         v, p = env[name], f"{path}.{name}"
         if name in ("age_seconds", "retry_after_seconds", "estimate_seconds"):
@@ -320,6 +433,10 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         elif name == "error":
             if outcome == "bad_request":
                 allowed_codes = BAD_REQUEST_CODES | {"E_JOB_UNKNOWN"}
+                if whatif:  # spec-0.6.0 (5.9): an override error, and a solve the mesh does not offer
+                    allowed_codes = allowed_codes | {SLICE_MEMBER}
+                if solve:
+                    allowed_codes = allowed_codes | {WHATIF_UNSUPPORTED}
             elif outcome == "not_covered":
                 allowed_codes = NOT_COVERED_CODES
             else:
@@ -345,8 +462,15 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         elif name == "request":
             _echoed_request(v, p)
         elif name == "fault":
-            if not isinstance(v, str) or v not in FAULT_CODES:
-                _bad(f"fault is a formula evaluation fault: one of {', '.join(FAULT_CODES)}", p)
+            # spec-0.6.0: E_WHATIF_NO_SOLUTION, a request fault, only with solve (5.9, 10.2)
+            faults = FAULT_CODES + ((WHATIF_NO_SOLUTION,) if solve else ())
+            if not isinstance(v, str) or v not in faults:
+                _bad(f"fault is a formula evaluation fault: one of {', '.join(faults)}", p)
+        elif name == "cycle":
+            _cycle(v, p)
+        elif name == "scenario":
+            if not isinstance(v, dict):  # its members are checked against the request (5.9), not here
+                _bad("scenario is an object", p)
         elif name == "quote":
             _quote(v, p)
         elif name == "reason":
@@ -396,22 +520,35 @@ def _echoed_request(v: Any, path: str) -> None:
 
 
 def _is_primary(r: Dict[str, Any]) -> bool:
-    """SPEC 5.5: the host of computed_by is the host of cell.ns, and inputs is empty."""
-    return r["computed_by"].partition("#")[0] == lx.host_of(r["cell"]["ns"]) and not r["inputs"]
+    """SPEC 5.5 (spec-0.6.0): the host of computed_by is the host of cell.ns, inputs is empty, and there is no
+    source."""
+    return (r["computed_by"].partition("#")[0] == lx.host_of(r["cell"]["ns"]) and not r["inputs"]
+            and "source" not in r)
+
+
+def _is_relayed(r: Dict[str, Any]) -> bool:
+    """SPEC 5.5 (spec-0.6.0): the host of computed_by is the host of cell.ns, inputs is empty, and there is a
+    source: the publisher signs a value taken from another party."""
+    return (r["computed_by"].partition("#")[0] == lx.host_of(r["cell"]["ns"]) and not r["inputs"]
+            and "source" in r)
 
 
 def _check_trust(trust: str, r: Dict[str, Any], mesh: Optional[str], path: str) -> None:
-    """Step 6 (SPEC 5.5): primary exactly when the receipt is primary; computed, verified and unverified only
-    for a receipt that is not; with the mesh asked known, computed exactly when that mesh signed it."""
-    primary = _is_primary(r)
+    """Step 6 (SPEC 5.5): primary exactly when the receipt is primary, relayed exactly when it is relayed
+    (spec-0.6.0); computed, verified and unverified only for a receipt that is neither; with the mesh asked known,
+    computed exactly when that mesh signed it."""
+    primary, relayed = _is_primary(r), _is_relayed(r)
     if (trust == "primary") != primary:
-        _bad("trust is primary exactly when the signer's host is the namespace's host and there are no "
-             "inputs", path)
-    if not primary and mesh is not None:
+        _bad("trust is primary exactly when the signer's host is the namespace's host, there are no inputs and no "
+             "source", path)
+    if (trust == "relayed") != relayed:
+        _bad("trust is relayed exactly when the signer's host is the namespace's host, there are no inputs and "
+             "there is a source", path)
+    if not primary and not relayed and mesh is not None:
         signer = r["computed_by"].partition("#")[0]
         if (trust == "computed") != (signer == mesh):
-            _bad("with the mesh asked known, trust is computed exactly when that mesh signed a receipt that is not "
-                 "primary; verified and unverified are another signer's", path)
+            _bad("with the mesh asked known, trust is computed exactly when that mesh signed a receipt that is neither "
+                 "primary nor relayed; verified and unverified are another signer's", path)
 
 
 def _verify_receipt(v: Dict[str, Any], sources: Tuple[_Source, ...], path: str) -> Tuple[Dict[str, Any], str]:
@@ -424,8 +561,38 @@ def _verify_receipt(v: Dict[str, Any], sources: Tuple[_Source, ...], path: str) 
         raise DatumeshError(e.code, e.detail, p) from None
 
 
-_REQUEST_HELP = ('request is {"cell_id", "asof"?, "job"?, "fn_hash"?, "mesh"?}, or for the slice endpoint '
-                 '{"slice_id", "asof"?, "fn_hash"?, "mesh"?, "after"?}')
+_REQUEST_HELP = ('request is {"cell_id", "asof"?, "job"?, "fn_hash"?, "mesh"?, "overrides"?, "solve"?}, or for the '
+                 'slice endpoint {"slice_id", "asof"?, "fn_hash"?, "mesh"?, "after"?}')
+
+
+def _id(v: Any) -> str:
+    """The id of a cell or slice object: SHA-256 of its canonical bytes (4.4)."""
+    return hashlib.sha256(jcs_bytes(v)).hexdigest()
+
+
+def _override(o: Any) -> str:
+    """One override of a whatif request or scenario (SPEC 5.9, spec-0.6.0), checked by its shape and its
+    members' forms: ``{"cell", "value"}`` or ``{"slice", "add", "remove"}``. Returns its id (the cell's or the
+    slice's). Raises DatumeshError."""
+    if not isinstance(o, dict):
+        raise DatumeshError("E_SCHEMA", "an override is an object", None)
+    if set(o) == {"cell", "value"}:
+        _model.validate_cell(o["cell"], "cell")
+        _model.validate_scalar(o["value"], "value")
+        return _id(o["cell"])
+    if set(o) == {"slice", "add", "remove"}:
+        _model.validate_slice(o["slice"], "slice")
+        if not isinstance(o["add"], list) or not isinstance(o["remove"], list):
+            raise DatumeshError("E_SCHEMA", "add and remove are arrays", None)
+        for a in o["add"]:
+            if not isinstance(a, dict) or set(a) != {"cell", "value"}:
+                raise DatumeshError("E_SCHEMA", "an added member is {cell, value}", None)
+            _model.validate_cell(a["cell"], "add")
+            _model.validate_scalar(a["value"], "add")
+        for c in o["remove"]:
+            _model.validate_cell(c, "remove")
+        return _id(o["slice"])
+    raise DatumeshError("E_SCHEMA", "an override is {cell, value} or {slice, add, remove}", None)
 
 
 def _check_request(request: Any) -> _Request:
@@ -435,10 +602,13 @@ def _check_request(request: Any) -> _Request:
     if "slice_id" in request:
         kind, target_name, allowed = "slice", "slice_id", {"slice_id", "asof", "fn_hash", "mesh", "after"}
     else:
-        kind, target_name, allowed = "cell", "cell_id", {"cell_id", "asof", "job", "fn_hash", "mesh"}
+        kind, target_name = "cell", "cell_id"
+        allowed = {"cell_id", "asof", "job", "fn_hash", "mesh", "overrides", "solve"}  # the last two: 0.6.0
     if target_name not in request or not set(request) <= allowed:
         raise ValueError(_REQUEST_HELP)
-    for k in sorted(set(request) - {"after"}):
+    for k in sorted(set(request) - {"after", "overrides"}):
+        if k == "solve" and "overrides" not in request:
+            raise ValueError("solve needs overrides, which may be empty when solve is present (5.9)")
         if not isinstance(request[k], str):
             raise TypeError(f"request {k} is a string")
     target, asof, job = request[target_name], request.get("asof"), request.get("job")
@@ -461,7 +631,24 @@ def _check_request(request: Any) -> _Request:
         raise ValueError(f"invalid request: {e}") from None
     if job is not None and not JOB.fullmatch(job):
         raise ValueError("invalid request: job is 32 to 64 lowercase hex digits")
-    return _Request(kind, target, asof, job, fn_hash, mesh, after)
+    overrides: Optional[List[Any]] = None
+    solve: Optional[str] = None
+    if "overrides" in request:  # spec-0.6.0 (5.9): a whatif request
+        overrides = request["overrides"]
+        if not isinstance(overrides, list):
+            raise TypeError("request overrides is an array of overrides (5.9)")
+        for o in overrides:
+            try:
+                _override(o)
+            except DatumeshError as e:
+                raise ValueError(f"invalid request override: {e}") from None
+    if "solve" in request:
+        solve = request["solve"]
+        try:
+            lx.check_hex(solve, 64, "request.solve")
+        except DatumeshError:
+            raise ValueError("invalid request: solve is the vary cell id, 64 lowercase hex digits") from None
+    return _Request(kind, target, asof, job, fn_hash, mesh, after, overrides=overrides, solve=solve)
 
 
 def _key(slice_obj: Dict[str, Any], args: Dict[str, Any]) -> Optional[Tuple[Any, ...]]:
@@ -483,11 +670,96 @@ def _key(slice_obj: Dict[str, Any], args: Dict[str, Any]) -> Optional[Tuple[Any,
     return tuple(out)
 
 
+def _sorted_ids(ids: List[str], path: str) -> None:
+    """Overrides, and the members of a slice override, are sorted by id and each once (5.9): a scenario's are
+    checked so; a request's are compared with them."""
+    if ids != sorted(ids) or len(set(ids)) != len(ids):
+        _bad("the overrides (and the added and removed members of a slice) are sorted by id, each once (5.9)", path)
+
+
+def _check_scenario_overrides(ov: Any, path: str) -> None:
+    """A scenario's overrides, as the request's are: each is an override (5.9), sorted by id, each once; the
+    members of a slice override are sorted by cell id, each once."""
+    if not isinstance(ov, list):
+        _bad("overrides is an array", path)
+    ids: List[str] = []
+    for i, o in enumerate(ov):
+        op = f"{path}[{i}]"
+        try:
+            ids.append(_override(o))
+        except DatumeshError:
+            _bad("an override is {cell, value} or {slice, add, remove} in canonical form (5.9)", op)
+        if isinstance(o, dict) and "slice" in o:
+            _sorted_ids([_id(a["cell"]) for a in o["add"]], f"{op}.add")
+            _sorted_ids([_id(c) for c in o["remove"]], f"{op}.remove")
+    _sorted_ids(ids, path)
+
+
+def _check_scenario(env: Dict[str, Any], req: _Request, path: str) -> Scenario:
+    """The client's check of a scenario (SPEC 5.9, spec-0.6.0), at step 5: its cell is the one requested, its asof
+    is the one sent (when one was), its overrides are the request's (canonical JSON), and ``solved`` is present
+    exactly when the request had solve, its vary the one asked. Every failure is E_ENVELOPE."""
+    sp = f"{path}.scenario"
+    s = env["scenario"]
+    members = {"asof", "cell", "overrides", "type", "value"}
+    if not isinstance(s, dict) or not members <= set(s) <= members | {"solved"}:
+        _bad("scenario has exactly cell, type, value, asof and overrides, and solved when the request had solve", sp)
+    if ("solved" in s) != (req.solve is not None):
+        _bad("solved is present exactly when the request had solve", f"{sp}.solved")
+    cell = s["cell"]
+    try:
+        _model.validate_cell(cell, f"{sp}.cell")
+    except DatumeshError:
+        _bad("scenario.cell is a cell (4.4)", f"{sp}.cell")
+    if _id(cell) != req.target:
+        _bad("scenario.cell is not the cell requested", f"{sp}.cell")
+    if "fn_hash" in env and env["fn_hash"] != cell["fn_hash"]:
+        _bad("fn_hash echoes another function than the scenario's cell", f"{path}.fn_hash")
+    try:
+        if not isinstance(s["type"], str):
+            raise DatumeshError("E_CANON_TYPE", "not a type name")
+        lx.check_typed_value(s["type"], s["value"], None, None)
+    except DatumeshError:
+        _bad("scenario's type and value are a typed scalar (3)", sp)
+    if not isinstance(s["asof"], str):
+        _bad("scenario.asof is an instant", f"{sp}.asof")
+    try:
+        lx.check_instant(s["asof"], None)
+    except DatumeshError:
+        _bad("scenario.asof is an instant", f"{sp}.asof")
+    if req.asof is not None and s["asof"] != req.asof:
+        _bad("scenario.asof is not the asof requested", f"{sp}.asof")
+    _check_scenario_overrides(s["overrides"], f"{sp}.overrides")
+    if req.overrides is not None and jcs_bytes(s["overrides"]) != jcs_bytes(req.overrides):
+        _bad("scenario.overrides is not the request's overrides", f"{sp}.overrides")
+    solved: Optional[Dict[str, Any]] = None
+    if "solved" in s:
+        sv = s["solved"]
+        if not isinstance(sv, dict) or set(sv) != {"vary", "value"}:
+            _bad("solved has exactly vary and value", f"{sp}.solved")
+        try:
+            _model.validate_cell(sv["vary"], f"{sp}.solved.vary")
+            _model.validate_scalar(sv["value"], f"{sp}.solved.value")
+        except DatumeshError:
+            _bad("solved.vary is a cell and solved.value a typed scalar", f"{sp}.solved")
+        if sv["value"]["type"] != "number":
+            _bad("solved.value is a number", f"{sp}.solved.value")
+        if _id(sv["vary"]) != req.solve:
+            _bad("solved.vary is the cell the request asked to vary", f"{sp}.solved.vary")
+        solved = sv
+    return Scenario(cell=cell, type=s["type"], value=s["value"], asof=s["asof"],
+                    overrides=list(s["overrides"]), solved=solved)
+
+
 def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ...], req: _Request,
-                  path: str = "$", outcomes: Optional[Tuple[str, ...]] = None) -> EnvelopeResult:
-    """Steps 2-6 of SPEC 5.5 (and 5.6 at the slice endpoint) on a parsed envelope. Raises DatumeshError."""
+                  path: str = "$", outcomes: Optional[Tuple[str, ...]] = None,
+                  batch_item: bool = False) -> EnvelopeResult:
+    """Steps 2-6 of SPEC 5.5 (and 5.6 at the slice endpoint) on a parsed envelope. Raises DatumeshError.
+    ``batch_item`` (5.7): an item of a batch, where a scenario is never served (5.9)."""
     at_slice = req.kind == "slice"
-    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh)
+    whatif = req.overrides is not None  # spec-0.6.0 (5.9)
+    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh, whatif=whatif,
+                   solve=req.solve is not None)
     outcome = env["outcome"]
     page = at_slice and outcome == "ok"
     if page and not isinstance(env["members"], list):
@@ -499,6 +771,15 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
     if env.get("error") == FOREIGN and status != FOREIGN_STATUS:  # spec-0.4.3
         _bad(f"E_FOREIGN_UNAVAILABLE is answered with HTTP {FOREIGN_STATUS}, not {status}",
              "status" if path == "$" else path)
+    # spec-0.6.0 (5.9): a scenario answers a whatif request only, never in a batch; with overrides, ok, stale and
+    # pending are not answers
+    if outcome == "scenario":
+        if not whatif:
+            _bad("a scenario answers a request with overrides (5.9)", f"{path}.outcome")
+        if batch_item:
+            _bad("a scenario is never served in a batch (5.9)", f"{path}.outcome")
+    elif whatif and outcome in ("ok", "stale", "pending"):
+        _bad(f"with overrides in the request, {outcome} is not an answer (5.9)", f"{path}.outcome")
     # step 3a (SPEC 5.5, a468606): what the request decides without the receipt, in this order
     if env.get("error") == "E_JOB_UNKNOWN" and req.job is None:
         _bad("E_JOB_UNKNOWN answers a job URL only, not a /cell request", f"{path}.error")
@@ -522,6 +803,10 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
     r: Optional[Dict[str, Any]] = None
     if "receipt" in env:  # step 4
         r, h = _verify_receipt(env["receipt"], sources, f"{path}.receipt")
+    if outcome == "scenario":  # step 5 for a whatif request (5.9): the scenario is the answer; no receipt
+        scenario = _check_scenario(env, req, path)
+        return EnvelopeResult(True, "OK", outcome, None, None, "well-formed envelope; a scenario, never a fact",
+                              None, fn_hash=env.get("fn_hash"), resolved=env.get("resolved"), scenario=scenario)
     # step 5: the answer answers the request
     if req.kind == "cell" and r is not None:
         if hashlib.sha256(jcs_bytes(r["cell"])).hexdigest() != req.target:
@@ -551,7 +836,7 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
                               int(numbers_of(tree)["estimate_seconds"]), env["poll"])
     return EnvelopeResult(True, "OK", outcome, trust, h, detail, None, fault, None, None, None, env.get("fn_hash"),
                           error, members, env.get("next"), env.get("detail"),
-                          resolved=env.get("resolved"), shadows=env.get("shadows"))
+                          resolved=env.get("resolved"), shadows=env.get("shadows"), cycle=env.get("cycle"))
 
 
 def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], req: _Request,
@@ -608,7 +893,9 @@ def check_envelope(status: Any, body: Union[str, bytes, bytearray, memoryview], 
     """Check a mesh's response (SPEC 5.5): the HTTP ``status`` and the ``body`` (JSON text or bytes)
     against the ``request`` it answers.
 
-    ``request`` is ``{"cell_id": <hex>, "asof": <instant>, "job": <id>, "fn_hash": <hex>, "mesh": <host>}``:
+    ``request`` is ``{"cell_id": <hex>, "asof": <instant>, "job": <id>, "fn_hash": <hex>, "mesh": <host>,
+    "overrides": [...], "solve": <hex>}``, the last two for a whatif request (SPEC 5.9, spec-0.6.0: ``overrides`` may be
+    empty only with ``solve``, and ``solve`` is the vary cell id):
     the cell id (SPEC 4.4) of the cell requested, that is the cell its URI denotes with
     the ``fn_hash`` you resolved (or pinned); the ``asof`` of the request, omitted when
     the request had none; ``job`` when polling (below); ``fn_hash`` (spec-0.4.2) when the
@@ -631,6 +918,9 @@ def check_envelope(status: Any, body: Union[str, bytes, bytearray, memoryview], 
     receipt's own hash, and with ``mesh`` a ``poll`` on it (``E_ENVELOPE``).
     Without ``mesh``, comparing ``computed`` and ``poll`` with the host asked is
     your own check, to make before relying on them.
+
+    Whatif (spec-0.6.0): with ``overrides`` in the request the answer is a ``scenario`` (checked at step 5 against
+    the request: its cell, asof, overrides and ``solved``), and ``ok``, ``stale`` and ``pending`` are refused.
 
     Jobs (spec-0.4.1): a ``pending`` envelope (202) echoes the request; its
     ``request`` must equal ``request`` (the same ``cell_id``, ``asof`` and ``fn_hash``
@@ -702,7 +992,8 @@ def check_batch(status: Any, body: Union[str, bytes, bytearray, memoryview], key
             try:
                 env_tree = tree[i]["envelope"]
                 st = int(numbers_of(tree[i])["status"])
-                items.append(_check_parsed(st, item["envelope"], env_tree, sources, req, f"$[{i}].envelope"))
+                items.append(_check_parsed(st, item["envelope"], env_tree, sources, req, f"$[{i}].envelope",
+                                           batch_item=True))
             except DatumeshError as e:
                 items.append(EnvelopeResult(False, e.code, None, None, None, e.detail, e.path))
         failed = sum(1 for x in items if not x.ok)
