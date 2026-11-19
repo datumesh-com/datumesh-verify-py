@@ -84,12 +84,23 @@ def check_dns_name(s: str, path: Optional[str]) -> None:
         fail("E_CANON_NAME", f"DNS name longer than {LIMIT_DNS} characters", path)
 
 
+def check_segment(seg: str, path: Optional[str]) -> None:
+    """A segment after the host of a namespace (SPEC 2.3, since spec-0.6.1): a DNS name (2.1) when it has a dot, else a
+    name (2.2). A segment that is neither is E_CANON_NAME (``bank-x`` has a hyphen and no dot); the 64 characters are
+    the limit of a name, and a DNS name takes 2.1's 253."""
+    if "." in seg:
+        check_dns_name(seg, path)
+    else:
+        check_name(seg, path)
+
+
 def check_namespace(s: str, path: Optional[str]) -> None:
-    """A namespace (SPEC 2.3): a DNS name followed by zero or more ``/name`` segments."""
+    """A namespace (SPEC 2.3): a DNS name followed by zero or more segments, each a name or a DNS name (since
+    spec-0.6.1). The host, the first part, alone is the publisher and decides rooted or unrooted (2.5)."""
     parts = s.split("/")
     check_dns_name(parts[0], path)
     for seg in parts[1:]:
-        check_name(seg, path)
+        check_segment(seg, path)
 
 
 def check_function_name_length(namespace: str, fn: str, path: Optional[str]) -> None:

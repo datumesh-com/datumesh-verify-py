@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.1 (spec-0.6.1)
+
+Conforms to the Datumesh specification revision `spec-0.6.1` (spec commit `f78773a`, to be tagged): the vectors of the revision (1711 in all; 1024 run by verifier libraries, the 687 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, every receipt signed before this revision verifies unchanged, and every `spec-0.6.0` vector passes as before.
+
+Compatibility (spec-0.6.1, section 14): clients on libraries before their spec-0.6.1 releases refuse a name with a DNS name in a later segment, such as `datumesh.com/relay/ecb.europa.eu/fx_reference`, with `E_CANON_NAME` (`E_FORMULA_NAME` in a formula body), in a cell URI, a cell, a receipt, a descriptor and a describe answer, and refuse a describe answer with `publisher` with `E_DESCRIBE`. Publishers should wait for their consumers to upgrade before serving such names.
+
+Added:
+
+- Namespaces and cell URIs with DNS names as segments after the host (SPEC 2.3, 5.1, 4.5): a segment with a dot is checked as a DNS name (2.1, at most 253 characters), a segment without one as a name (64 characters). The last segment of a function name, a class name's last segment and a method name stay names. The host alone publishes the keys, decides rooted or unrooted (`is_unrooted`, 2.5) and is the publisher; a later segment is a label only, and nothing is fetched for it.
+- `check_describe` accepts the optional `publisher` of a class answer and a function answer (16.8): a DNS name that must equal the host of the answer's `class` or `fn`, else `E_DESCRIBE`. An object answer or a method entry with `publisher` is `E_DESCRIBE`.
+
+Changed:
+
+- `__version__` (`0.6.1`), `SPEC_VERSION` (`spec-0.6.1`).
+
 ## 0.6.0 (spec-0.6.0)
 
 Conforms to the Datumesh specification revision `spec-0.6.0` (spec commit `941d9b5`, to be tagged): the vectors of the revision (1569 in all; 902 run by verifier libraries, the 667 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, and every receipt signed before this revision verifies unchanged with its trust `primary`.

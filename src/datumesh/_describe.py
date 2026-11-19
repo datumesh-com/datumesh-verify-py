@@ -23,7 +23,9 @@ METHOD_MEMBERS = ("args", "fn", "fn_hash", "returns")
 #: spec-0.6.0 (16.8): a method entry and a function answer may carry these; ``tests`` and ``source`` since spec-0.6.0.
 METHOD_OPTIONAL = ("description", "source", "tests")
 FUNCTION_MEMBERS = ("args", "fn", "fn_hash", "kind", "returns")
-FUNCTION_OPTIONAL = ("description", "source", "tests")
+FUNCTION_OPTIONAL = ("description", "publisher", "source", "tests")
+#: spec-0.6.1 (16.8): a class answer and a function answer may carry ``publisher``, the host of their name's namespace.
+CLASS_OPTIONAL = ("publisher",)
 OBJECT_MEMBERS = ("call", "kind", "methods", "object", "object_id", "short_id")
 DESCRIPTION_LIMIT = 1024
 TEST_MEMBERS = ("branches", "count", "counterexamples", "covered")
@@ -151,6 +153,14 @@ def _dns(v: Any, path: str, what: str) -> None:
         raise _Bad(what, path) from None
 
 
+def _publisher(v: Any, path: str, host: str) -> None:
+    """``publisher`` (SPEC 16.8, spec-0.6.1): a DNS name (2.1), and exactly the host of the answer's namespace. A
+    domain inside a name is not the publisher: a later segment is a label only (2.3)."""
+    _dns(v, path, "a publisher is a DNS name (2.1)")
+    if v != host:
+        raise _Bad("a publisher is the host of the namespace of class or fn (2.3)", path)
+
+
 def _held_classes(classes: Mapping[str, Any]) -> Dict[str, Tuple[str, Dict[str, Any]]]:
     """The held class descriptors by their class hash: (name, flattened descriptor). A held descriptor that is not a
     valid class descriptor is not held."""
@@ -184,8 +194,10 @@ def _held_functions(functions: Optional[Iterable[Any]]) -> Dict[str, Dict[str, A
 
 def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]],
                   functions: Dict[str, Dict[str, Any]], tree: Any = None) -> None:
-    _exact(a, CLASS_MEMBERS, (), "a class answer")
+    _exact(a, CLASS_MEMBERS, CLASS_OPTIONAL, "a class answer")
     name = _class_name(a["class"], "class")
+    if "publisher" in a:
+        _publisher(a["publisher"], "publisher", lx.host_of(name))
     h = _hex64(a["class_hash"], "class_hash")
     desc = a["descriptor"]
     if not isinstance(desc, dict):
@@ -292,6 +304,8 @@ def _function_answer(a: Dict[str, Any], functions: Dict[str, Dict[str, Any]], tr
         lx.check_function_name(a["fn"], "fn")
     except DatumeshError:
         raise _Bad("fn is a function name (2.3)", "fn") from None
+    if "publisher" in a:
+        _publisher(a["publisher"], "publisher", lx.host_of(a["fn"]))
     fh = _hex64(a["fn_hash"], "fn_hash")
     if not isinstance(a["args"], dict):
         raise _Bad("args is an object", "args")

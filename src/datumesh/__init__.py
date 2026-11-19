@@ -17,6 +17,9 @@ function, formulas included: the evaluated value comes from the caller. Only
 :func:`fetch_keys` touches the network. Since spec-0.6.0: a receipt's ``source`` (:attr:`VerifyResult.source`),
 the trust value ``relayed``, a whatif request's answer as a :class:`Scenario` (never a receipt), a cycle of an
 error envelope (:attr:`EnvelopeResult.cycle`), and describe answers of functions (``kind`` ``"function"``).
+Since spec-0.6.1: namespaces whose segments after the host may be DNS names (2.3, :func:`check_function_name`
+and the cell URI parser accept them), and an optional ``publisher`` in a describe answer of a class or a function
+(:func:`check_describe`). Both are additive; no function was removed or changed in meaning.
 """
 
 from __future__ import annotations
@@ -41,9 +44,9 @@ from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.6.0"
+SPEC_VERSION = "spec-0.6.1"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.
