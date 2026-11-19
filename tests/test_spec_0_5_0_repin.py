@@ -536,7 +536,7 @@ class DescribeStepsTest(unittest.TestCase):
 
     def test_every_describe_vector_with_its_functions(self) -> None:
         vs = vectors_of("describe")
-        self.assertEqual(len(vs), 24)
+        self.assertEqual(len(vs), 46)  # 24 + 22 of spec-0.6.0
         for v in vs:
             with self.subTest(v["id"]):
                 res = datumesh.check_describe(v["input"], v["classes"], v.get("functions"))

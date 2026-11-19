@@ -310,9 +310,10 @@ class CodesTest(unittest.TestCase):
     def test_new_codes_in_the_order_of_10_2(self) -> None:
         codes = datumesh.ERROR_CODES
         i = codes.index("E_FOREIGN_UNAVAILABLE")
-        self.assertEqual(codes[i + 1:], NEW_CODES)
-        self.assertEqual(len(codes), 63)
-        self.assertEqual(len(set(codes)), 63)
+        self.assertEqual(codes[i + 1:i + 1 + len(NEW_CODES)], NEW_CODES)  # spec-0.6.0 appends two (E_WHATIF_*)
+        self.assertEqual(codes[i + 1 + len(NEW_CODES):], ("E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
+        self.assertEqual(len(codes), 65)
+        self.assertEqual(len(set(codes)), 65)
 
     def test_codes_are_the_table_of_10_2(self) -> None:
         import re
@@ -1982,7 +1983,7 @@ class DefineFunctionTest(unittest.TestCase):
 class VectorsThroughTheApiTest(unittest.TestCase):
     def test_counts(self) -> None:
         # every vector of the five new kinds is in a test above: 45 + 24 + 17 + 24 + 7
-        for kind, n in (("class", 45), ("normalisation", 24), ("key", 17), ("describe", 24), ("define", 7)):
+        for kind, n in (("class", 45), ("normalisation", 24), ("key", 17), ("describe", 46), ("define", 7)):  # describe: 24 + 22 of spec-0.6.0
             self.assertEqual(len(vectors_of(kind)), n, kind)
 
     def test_loopback_mesh_vectors(self) -> None:

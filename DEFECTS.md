@@ -1353,3 +1353,18 @@ array breaks neither rule as written.
 
 **Proposed wording (7).** "... an array of full class names, ascending and unique, of at least one (`E_CANON_SET`
 when empty)."
+
+## Open points of the spec-0.6.0 tests (spec text not yet written at 640898c)
+
+These are assumptions the tests in `tests/test_spec_0_6_0.py` make where the contract and the vectors are silent; the
+spec text should settle each.
+
+- **Position of the new codes in 10.2.** The tests assume `E_WHATIF_UNSUPPORTED`, `E_WHATIF_NO_SOLUTION` are appended
+  after `E_DESCRIBE`, in that order (as spec-0.5.0 appended its fourteen). `test_codes_are_the_table_of_10_2` compares
+  `ERROR_CODES` with the table once the text lands.
+- **`FAULT_CODES`.** It is asserted unchanged (the eight formula faults, which are never error codes); a `not_covered`
+  envelope's `fault` may also be `E_WHATIF_NO_SOLUTION`, with `overrides` in the request.
+- **Order of a `source`'s shape and member checks.** The tests pin the order of the member rules (name, retrieved,
+  sha256, takeover, url) and `source`'s place among the receipt members, not whether a missing member (`E_SCHEMA`)
+  outranks a bad earlier one.
+- **A `solve` in the request description without `overrides`.** Not tested; the tests send `overrides: []` with `solve`.
