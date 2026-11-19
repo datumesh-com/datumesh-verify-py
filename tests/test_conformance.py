@@ -19,8 +19,8 @@ class ConformanceTest(unittest.TestCase):
         counts = collections.Counter(v["kind"] for v in load_vectors())
         # spec-0.5.0 (SPEC 14, c8896ad): 1474 vectors; 818 for verifier libraries, the rest (call included) for
         # implementations of the formula dialect. spec-0.4.3 had 1236 and 651; 7bed002 had 1426 and 778; 6d5633e 1466 and 818 (c8896ad adds 8 dialect vectors).
-        self.assertEqual(sum(counts.values()), 1564, counts)  # spec-0.6.0 (640898c) adds 90
-        self.assertEqual(len(verifier_vectors()), 897, counts)  # 79 new for verifier libraries, 11 call
+        self.assertEqual(sum(counts.values()), 1569, counts)  # spec-0.6.0 (640898c) adds 90, 941d9b5 five more
+        self.assertEqual(len(verifier_vectors()), 902, counts)  # 84 new for verifier libraries (79 + 5), 11 call
         self.assertEqual(counts["licence"], 53, counts)  # 3 invalid new in spec-0.5.0
         self.assertEqual(counts["entitlement"], 17, counts)  # 6 new in spec-0.5.0
         self.assertEqual(counts["keys"], 31, counts)  # 17 for declarations (spec-0.4.3)
@@ -29,7 +29,7 @@ class ConformanceTest(unittest.TestCase):
         self.assertEqual(counts["call"], 62, counts)  # 11 new in spec-0.6.0 (digit-led words)
         self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 667, counts)  # 331 + 175 + 79 + 20 + 62
         self.assertEqual(counts["unit"], 13, counts)
-        self.assertEqual(counts["envelope"], 204, counts)  # 25 new in spec-0.5.0, 36 in spec-0.6.0
+        self.assertEqual(counts["envelope"], 209, counts)  # 25 new in spec-0.5.0, 36 in spec-0.6.0, 5 more in 941d9b5
         self.assertEqual(counts["slice"], 18, counts)
         self.assertEqual(counts["function"], 72, counts)  # spec-0.5.0: key_normalisation, 4 for the library findings
         # spec-0.5.0: the new kinds, all run by verifier libraries

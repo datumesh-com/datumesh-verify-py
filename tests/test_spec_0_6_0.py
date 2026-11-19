@@ -80,14 +80,14 @@ def edit(obj: Any, path: Any, value: Any = DROP) -> Any:
 class NewVectorsTest(unittest.TestCase):
     def test_counts_of_new_vectors(self) -> None:
         counts = collections.Counter(v["kind"] for v in new_vectors())
-        # spec-0.6.0 (640898c): 90 new vectors, 1564 in all
-        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 1564)
+        # spec-0.6.0 (640898c): 90 new vectors; 941d9b5 adds five envelope vectors: 95 new, 1569 in all
+        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 1569)
         self.assertEqual(counts["receipt"], 16, counts)  # 2 valid, 14 invalid
-        self.assertEqual(counts["envelope"], 36, counts)
+        self.assertEqual(counts["envelope"], 41, counts)  # 36, and 5 more in 941d9b5
         self.assertEqual(counts["describe"], 22, counts)
         self.assertEqual(counts["mesh"], 5, counts)
         self.assertEqual(counts["call"], 11, counts)  # skipped by verifier libraries
-        self.assertEqual(sum(counts.values()), 90, counts)
+        self.assertEqual(sum(counts.values()), 95, counts)
 
     def test_every_new_vector_in_process(self) -> None:
         run = runner().run_vector
@@ -98,7 +98,7 @@ class NewVectorsTest(unittest.TestCase):
             with self.subTest(v["id"]):
                 self.assertEqual(run(v), expected_output(v))
                 n[v["kind"]] += 1
-        self.assertEqual(dict(n), {"receipt": 16, "envelope": 36, "describe": 22, "mesh": 5})
+        self.assertEqual(dict(n), {"receipt": 16, "envelope": 41, "describe": 22, "mesh": 5})
 
     def test_call_vectors_stay_skipped(self) -> None:
         run = runner().run_vector
@@ -573,7 +573,9 @@ class ScenarioRefusalsTest(unittest.TestCase):
 
         self.assertEqual(solved_code(sbody), "OK")
         self.assertEqual(solved_code(edit(sbody, ("scenario", "solved"))), "E_ENVELOPE")  # solve sent, no solved
-        self.assertEqual(solved_code(sbody, {k: v for k, v in sreq.items() if k != "solve"}), "E_ENVELOPE")
+        # overrides empty without solve: a malformed request, the caller's error (5.5, 5.9), not E_ENVELOPE
+        with self.assertRaises((TypeError, ValueError)):
+            solved_code(sbody, {k: v for k, v in sreq.items() if k != "solve"})
         self.assertEqual(solved_code(sbody, dict(sreq, solve="0" * 64)), "E_ENVELOPE")  # another vary
         self.assertEqual(solved_code(edit(sbody, ("scenario", "solved", "extra"), 1)), "E_ENVELOPE")
         self.assertEqual(solved_code(edit(sbody, ("scenario", "solved", "value"))), "E_ENVELOPE")
@@ -676,6 +678,11 @@ class RequestDescriptionTest(unittest.TestCase):
         for value in ("x", 5, None, {}, ["x"], [5], [[]], [None], [{}], [{"cell": SREQ["overrides"][0]["cell"]}],
                       [{"value": {"type": "number", "value": "1"}}], "[]"):
             with self.subTest(overrides=value):
+                self.bad(overrides=value)
+        # spec-0.6.0 (5.5, 5.9): empty without solve, a repeated override, and more than 64 are the caller's error
+        one = SREQ["overrides"][0]
+        for value in ([], [one, one], [one] * 65):
+            with self.subTest(overrides=len(value)):
                 self.bad(overrides=value)
 
     def test_override_entries(self) -> None:

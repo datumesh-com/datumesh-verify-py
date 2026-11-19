@@ -6,7 +6,8 @@ from typing import NoReturn, Optional
 
 #: Every error code SPEC.md 10.2 defines, in the order of its table. The sixteen after ``E_FOREIGN_UNAVAILABLE``
 #: were added by spec-0.5.0: define and write codes, class codes, key codes, ``E_SHORT_ID_AMBIGUOUS`` and
-#: ``E_DESCRIBE``. None of them is a verification result. Two, ``E_EVAL_UNAVAILABLE`` and
+#: ``E_DESCRIBE``; the last two, ``E_WHATIF_UNSUPPORTED`` and ``E_WHATIF_NO_SOLUTION``, were added by spec-0.6.0
+#: and are the table's last rows. None of them is a verification result. Two, ``E_EVAL_UNAVAILABLE`` and
 #: ``E_INPUT_SUPERSEDED``, are not failures: :func:`verify` reports them with success (SPEC 10.1 step 7.6).
 #: The last five (spec-0.4.1, spec-0.4.2 and spec-0.4.3) are not verification results: ``E_JOB_UNKNOWN``,
 #: ``E_SLICE_AT_CELL`` and ``E_NAME_UNBOUND`` are a mesh's answers about a request, in an envelope (5.5),
@@ -74,10 +75,10 @@ ERROR_CODES: tuple[str, ...] = (
     "E_CLASS_OWNER",
     "E_KEY_NORMALISATION",
     "E_KEY_ENCODING",
-    "E_WHATIF_UNSUPPORTED",
-    "E_WHATIF_NO_SOLUTION",
     "E_SHORT_ID_AMBIGUOUS",
     "E_DESCRIBE",
+    "E_WHATIF_UNSUPPORTED",
+    "E_WHATIF_NO_SOLUTION",
 )
 
 

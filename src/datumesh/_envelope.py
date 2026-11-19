@@ -637,11 +637,15 @@ def _check_request(request: Any) -> _Request:
         overrides = request["overrides"]
         if not isinstance(overrides, list):
             raise TypeError("request overrides is an array of overrides (5.9)")
-        for o in overrides:
-            try:
-                _override(o)
-            except DatumeshError as e:
-                raise ValueError(f"invalid request override: {e}") from None
+        if len(overrides) > 64:
+            raise ValueError("request overrides has at most 64 overrides (5.9)")
+        if not overrides and "solve" not in request:
+            raise ValueError("request overrides is empty without solve: only a solve may have none (5.9)")
+        try:  # each override well formed (5.9), and the overrides sorted by id, each once (spec-0.6.0, 5.5)
+            ids = [_override(o) for o in overrides]
+            _sorted_ids(ids, "request.overrides")
+        except DatumeshError as e:
+            raise ValueError(f"invalid request overrides: {e}") from None
     if "solve" in request:
         solve = request["solve"]
         try:

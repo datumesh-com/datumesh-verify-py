@@ -2,7 +2,7 @@
 
 ## 0.6.0 (spec-0.6.0)
 
-Conforms to the Datumesh specification revision `spec-0.6.0` (spec commit `05172a4`, to be tagged): the vectors of the revision (1564 in all; 897 run by verifier libraries, the 667 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, and every receipt signed before this revision verifies unchanged with its trust `primary`.
+Conforms to the Datumesh specification revision `spec-0.6.0` (spec commit `941d9b5`, to be tagged): the vectors of the revision (1569 in all; 902 run by verifier libraries, the 667 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, and every receipt signed before this revision verifies unchanged with its trust `primary`.
 
 A mesh that serves receipts with `source` is unverifiable by clients on core < 0.3.9 or datumesh < 0.6.0 (@datumesh/verify < 0.6.0); such receipts are new, and every receipt signed before them verifies unchanged.
 
@@ -12,7 +12,7 @@ Added:
 
 - Receipt `source` (SPEC 8.1, 8.2, 10.1): an optional member of a stored receipt, only when `inputs` is empty, with `name`, `url` and `retrieved` (and optionally `sha256` and `takeover`). Its shape and rules are checked in 10.1's member order; `retrieved <= issued` is `E_TIME_ORDER`. `VerifyResult.source` exposes it.
 - Trust `relayed` (SPEC 5.5, step 6): the signer is the host of `cell.ns`, there are no inputs and the receipt has a `source`. `primary` now requires that there is no `source`; `TRUST` has `relayed` as its fifth value.
-- The whatif answer (SPEC 5.9): the request description takes `overrides` and `solve`; the `scenario` outcome is returned as `EnvelopeResult.scenario`, a `Scenario` (frozen; not a `VerifyResult` nor an `EnvelopeResult`, with no trust, receipt or hash). `ok`, `stale` and `pending` are refused for a whatif request, and `scenario` for any other. `MESH_ENDPOINTS` has `whatif`.
+- The whatif answer (SPEC 5.9): the request description takes `overrides` and `solve` (an empty `overrides` is malformed without `solve`, and so are more than 64, repeated or unsorted ones: the caller's error); the `scenario` outcome is returned as `EnvelopeResult.scenario`, a `Scenario` (frozen; not a `VerifyResult` nor an `EnvelopeResult`, with no trust, receipt or hash). `ok`, `stale` and `pending` are refused for a whatif request, and `scenario` for any other. `MESH_ENDPOINTS` has `whatif`.
 - Cycles (SPEC 5.5, 15.12): `cycle` on an `error` envelope with `E_EVAL_UNAVAILABLE`, exposed as `EnvelopeResult.cycle`.
 - describe (SPEC 16.8): `tests` and `source` in a method entry; the function answer (`kind` `"function"`), checked against a held descriptor.
 - Codes (SPEC 10.2, in the table's order): `E_WHATIF_UNSUPPORTED` (a `bad_request`, when the request had `solve`) and `E_WHATIF_NO_SOLUTION` (the fault of a `not_covered` envelope to a request with `solve`). `ERROR_CODES` has 65, `FAULT_CODES` is unchanged.
