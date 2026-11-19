@@ -1,4 +1,4 @@
-"""spec-0.6.1 (spec commit f78773a; CONTRACT-build2-spec-0.6.1 S1-S3): DNS names as namespace segments after the host
+"""spec-0.6.1 (spec commit 42979b5; CONTRACT-build2-spec-0.6.1 S1-S3): DNS names as namespace segments after the host
 (2.3, 5.1, 2.5, 4.5), and ``publisher`` in describe (16.8). The vectors are final; the expected codes come from them.
 
 * S1: a segment after the host is a ``name`` (2.2, 64 characters) or a DNS name (2.1, 253 characters) when it has a

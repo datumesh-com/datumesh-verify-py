@@ -2,7 +2,7 @@
 
 ## 0.6.1 (spec-0.6.1)
 
-Conforms to the Datumesh specification revision `spec-0.6.1` (spec commit `f78773a`, to be tagged): the vectors of the revision (1711 in all; 1024 run by verifier libraries, the 687 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, every receipt signed before this revision verifies unchanged, and every `spec-0.6.0` vector passes as before.
+Conforms to the Datumesh specification revision `spec-0.6.1` (spec commit `42979b5`, tag `spec-0.6.1`): the vectors of the revision (1711 in all; 1024 run by verifier libraries, the 687 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, every receipt signed before this revision verifies unchanged, and every `spec-0.6.0` vector passes as before.
 
 Compatibility (spec-0.6.1, section 14): clients on libraries before their spec-0.6.1 releases refuse a name with a DNS name in a later segment, such as `datumesh.com/relay/ecb.europa.eu/fx_reference`, with `E_CANON_NAME` (`E_FORMULA_NAME` in a formula body), in a cell URI, a cell, a receipt, a descriptor and a describe answer, and refuse a describe answer with `publisher` with `E_DESCRIBE`. Publishers should wait for their consumers to upgrade before serving such names.
 
