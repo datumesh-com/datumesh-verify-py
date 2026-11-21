@@ -225,9 +225,20 @@ def order_key(type_: str, s: str) -> Any:
     return s
 
 
+PUBLIC_PREFIX = "public:"
+
+
 def check_licence(s: str, path: Optional[str]) -> None:
-    """An SPDX licence identifier or an ``https://`` URL (SPEC 8.1, 4.5)."""
-    if s.startswith("https://"):
+    """An SPDX licence identifier, an ``https://`` URL or, since spec-0.6.2, ``public:<https URL>`` (SPEC 8.1, 4.5).
+    Grammar first (E_CANON_LICENCE), then the length of the whole string (E_CANON_LIMIT)."""
+    if s.startswith(PUBLIC_PREFIX):
+        url = s[len(PUBLIC_PREFIX):]
+        if not url.startswith("https://") or not _URL_REST.fullmatch(url[8:]):
+            fail("E_CANON_LICENCE", "a public licence is public: followed by an https:// URL, printable ASCII without "
+                 "spaces", path)
+        if len(s) > LIMIT_LICENCE_URL:
+            fail("E_CANON_LIMIT", f"public licence longer than {LIMIT_LICENCE_URL} characters, prefix included", path)
+    elif s.startswith("https://"):
         if not _URL_REST.fullmatch(s[8:]):
             fail("E_CANON_LICENCE", "licence URL must be https:// followed by printable ASCII without spaces", path)
         if len(s) > LIMIT_LICENCE_URL:

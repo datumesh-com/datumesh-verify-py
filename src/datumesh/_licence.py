@@ -4,6 +4,7 @@ spec-0.4.3. Pure functions: no network, no verification codes."""
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
@@ -14,14 +15,18 @@ from ._keys import Declaration, KeysResult, declaration_entries, key_sources, va
 from ._verify import _input_receipt, _manifest, load, payload_bytes
 
 #: The open licences of SPEC 8.5 by tier, each tier in the order listed there (least to most demanding).
-#: Every other licence, compared byte for byte, is restricted (tier 4).
+#: Tier 2 (since spec-0.6.2) is ``public:<https URL>``, public information: several of them are compared byte for
+#: byte instead (step 5). Every other licence, compared byte for byte, is restricted (tier 5).
 PUBLIC_DOMAIN: Tuple[str, ...] = ("CC0-1.0", "PDDL-1.0")
 ATTRIBUTION: Tuple[str, ...] = ("MIT", "Apache-2.0", "CC-BY-4.0", "OGL-UK-3.0")
 SHARE_ALIKE: Tuple[str, ...] = ("CC-BY-SA-4.0", "ODbL-1.0")
-_OPEN: Dict[str, Tuple[int, int]] = {lic: (tier, i) for tier, names in enumerate((PUBLIC_DOMAIN, ATTRIBUTION,
-                                                                                  SHARE_ALIKE), 1)
+PUBLIC_TIER = 2
+SHARE_ALIKE_TIER = 4
+RESTRICTED_TIER = 5
+_OPEN: Dict[str, Tuple[int, int]] = {lic: (tier, i) for tier, names in ((1, PUBLIC_DOMAIN), (3, ATTRIBUTION),
+                                                                       (SHARE_ALIKE_TIER, SHARE_ALIKE))
                                      for i, lic in enumerate(names)}
-RESTRICTED_TIER = 4
+_URL_BODY = re.compile(r"[!-~]+")
 
 #: The reasons of SPEC 8.5 and 10.3: the first three entitle (and are the rule's outcomes that give a
 #: licence), the next four are the rule's refusals, ``licence_mismatch`` is the entitlement check's own.
@@ -30,12 +35,29 @@ REASONS: Tuple[str, ...] = ("no_inputs", "open", "declared", "share_alike_confli
 ENTITLED_REASONS: Tuple[str, ...] = REASONS[:3]
 
 
+def is_public(licence: str) -> bool:
+    """A ``public:<https URL>`` licence (SPEC 8.1, spec-0.6.2): the grammar and the 512 limit of the whole string."""
+    return (licence.startswith("public:https://") and len(licence) <= 512
+            and _URL_BODY.fullmatch(licence[len("public:https://"):]) is not None)
+
+
 def licence_tier(licence: str) -> int:
-    """The tier of a licence (SPEC 8.5): 1 public domain, 2 attribution, 3 share-alike, 4 restricted (any other
-    licence: an ``https://`` URL, or an SPDX identifier not listed, compared byte for byte)."""
+    """The tier of a licence (SPEC 8.5): 1 public domain, 2 public information (``public:``), 3 attribution, 4
+    share-alike, 5 restricted (any other licence: an ``https://`` URL, or an SPDX identifier not listed, compared
+    byte for byte)."""
     if not isinstance(licence, str):
         raise TypeError(f"licence must be a str, not {type(licence).__name__}")
+    if is_public(licence):
+        return PUBLIC_TIER
     return _OPEN.get(licence, (RESTRICTED_TIER, 0))[0]
+
+
+def _rank(licence: str) -> Tuple[int, int, str]:
+    """The order of step 5: by tier, then the identifier listed last in its tier; in tier 2, the byte-greatest."""
+    if is_public(licence):
+        return (PUBLIC_TIER, 0, licence)
+    tier, i = _OPEN[licence]
+    return (tier, i, "")
 
 
 @dataclass(frozen=True)
@@ -126,7 +148,7 @@ def inherit_licence(licences: Iterable[str], declarations: Any, fn: str, issued:
     if not lics:
         return LicenceResult(mesh_licence, "no_inputs")
     distinct = set(lics)
-    share_alike = {x for x in distinct if licence_tier(x) == 3}
+    share_alike = {x for x in distinct if licence_tier(x) == SHARE_ALIKE_TIER}
     restricted = {x for x in distinct if licence_tier(x) == RESTRICTED_TIER}
     # 2. share-alike with a different share-alike licence or with any restricted one
     if share_alike and (len(share_alike) > 1 or restricted):
@@ -143,8 +165,8 @@ def inherit_licence(licences: Iterable[str], declarations: Any, fn: str, issued:
         if not any(e.open_at(issued) for e in named):
             return LicenceResult(None, "declaration_not_open")
         return LicenceResult(r, "declared")
-    # 5. open inputs only: the highest tier, and in it the identifier listed last
-    return LicenceResult(max(distinct, key=lambda x: _OPEN[x]), "open")
+    # 5. open inputs only: the highest tier, and in it the identifier listed last (tier 2: the byte-greatest)
+    return LicenceResult(max(distinct, key=_rank), "open")
 
 
 def _publisher_keys(keys: Any, host: str) -> KeysResult:

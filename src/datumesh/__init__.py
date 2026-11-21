@@ -44,9 +44,9 @@ from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.6.1"
+__version__ = "0.6.2"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.6.1"
+SPEC_VERSION = "spec-0.6.2"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.

@@ -1,3 +1,20 @@
+## 0.6.2 (unreleased)
+
+Conforms to the Datumesh specification revision `spec-0.6.2` (spec commit `39d6849`, tag `spec-0.6.2` to be put on it): the vectors of the revision (1870 in all; 1148 run by verifier libraries, the 722 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, every receipt signed before this revision verifies unchanged, and every `spec-0.6.1` vector passes as before.
+
+Compatibility (spec-0.6.2, section 14): clients on libraries before their spec-0.6.2 releases refuse a unit `shares` or `pure`, a rate per `shares`, or a whole-unit argument that takes a rate's form, with `E_CANON_UNIT`, and a licence `public:<https URL>` with `E_CANON_LICENCE`. A named `test_case` cell is an ordinary stored cell and verifies as any other. Publishers should wait for their consumers to upgrade before serving such units or licences.
+
+Added:
+
+- Units `shares` (a number of shares) and `pure` (dimensionless, XBRL's spelling, a different string from `1`) (SPEC 7.1, units.md 2.3). A rate's `per` may be `shares` (`{"of": "USD", "per": "shares"}`, resolving to `USD/shares`); `of` is still a currency code.
+- On resolution, a whole-unit argument reference may take a rate's resolved form `<of>/<per>`: exactly one `/`, a currency code before it, a currency code or `shares` after it. It is split only there; a listed literal with a `/` such as `m/s` is still a literal (units.md 3).
+- The licence `public:<https URL>` (SPEC 8.1): public information, at most 512 characters in all, prefix included. It is tier 2 of the inheritance rule (8.5): open, needing no declaration, below attribution; of several different ones the byte-greatest is kept (step 5). Entitlement gives it no new reason (10.3, `entitlement/public-open`).
+
+Changed:
+
+- The licence tiers are renumbered: 1 public domain, 2 public information, 3 attribution, 4 share-alike, 5 restricted. `licence_tier` returns the new numbers; outcomes are unchanged. Tiers 1 to 4 are open.
+- `__version__` (`0.6.2`), `SPEC_VERSION` (`spec-0.6.2`).
+
 # Changelog
 
 ## 0.6.1 (spec-0.6.1)

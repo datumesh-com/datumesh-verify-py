@@ -17,6 +17,8 @@ from ._errors import fail
 SOURCE_SHA256 = _unitlist.SOURCE_SHA256
 #: Currency codes (units.md 2.1).
 CURRENCIES = frozenset(_unitlist.CURRENCY)
+#: The literal that a rate's ``per`` may also be (units.md 2.3, spec-0.6.2): a number of shares.
+SHARES = "shares"
 #: Every listed literal unit (units.md 2.1-2.3). Index units are a pattern, see :func:`is_literal_unit`.
 LITERALS = frozenset(_unitlist.CURRENCY + _unitlist.PHYSICAL + _unitlist.RATIO)
 
@@ -44,6 +46,23 @@ def is_index_unit(s: str) -> bool:
 def is_literal_unit(s: str) -> bool:
     """A literal unit: listed in units.md, or an index unit."""
     return s in LITERALS or is_index_unit(s)
+
+
+def _is_of_side(s: str) -> bool:
+    """The ``of`` side of a rate: a currency code (units.md 3)."""
+    return s in CURRENCIES
+
+
+def _is_per_side(s: str) -> bool:
+    """The ``per`` side of a rate: a currency code or ``shares`` (units.md 1, spec-0.6.2)."""
+    return s in CURRENCIES or s == SHARES
+
+
+def is_rate_form(s: str) -> bool:
+    """A rate's resolved form ``<of>/<per>`` (units.md 3, spec-0.6.2): exactly one ``/``, a currency code before
+    it, a currency code or ``shares`` after it. Only a whole-unit argument value may take this form."""
+    of, sep, per = s.partition("/")
+    return bool(sep) and "/" not in per and _is_of_side(of) and _is_per_side(per)
 
 
 # ---------------------------------------------------------------- step 2: JSON shape
@@ -87,8 +106,10 @@ def check_unit(u: Any, args: Dict[str, Any], path: str) -> None:
         for side in ("of", "per"):
             s = u[side]
             if isinstance(s, str):
-                if s not in CURRENCIES:
-                    fail("E_CANON_UNIT", f"a side of a rate is a currency code, not {s!r}", f"{path}.{side}")
+                ok = _is_of_side(s) if side == "of" else _is_per_side(s)
+                if not ok:
+                    fail("E_CANON_UNIT", f"a side of a rate is a currency code{' or shares' if side == 'per' else ''}, "
+                         f"not {s!r}", f"{path}.{side}")
             else:
                 _check_arg_ref(s["arg"], args, f"{path}.{side}.arg")
 
@@ -118,7 +139,8 @@ def resolve(returns: Any, cell_args: Dict[str, Any], cell_path: str) -> Optional
         return u
     if "arg" in u:
         value = _substitute(u["arg"], cell_args, cell_path)
-        if not is_literal_unit(value):
+        # a listed literal (m/s is one, never split), or a rate's form split at its single "/" (spec-0.6.2)
+        if not (is_literal_unit(value) or is_rate_form(value)):
             fail("E_CANON_UNIT", f"argument {u['arg']!r} is {value!r}, which is not a unit",
                  f"{cell_path}.args.{u['arg']}.value")
         return value
@@ -129,8 +151,8 @@ def resolve(returns: Any, cell_args: Dict[str, Any], cell_path: str) -> Optional
             sides.append(s)
             continue
         value = _substitute(s["arg"], cell_args, cell_path)
-        if value not in CURRENCIES:
-            fail("E_CANON_UNIT", f"argument {s['arg']!r} is {value!r}, which is not a currency code",
-                 f"{cell_path}.args.{s['arg']}.value")
+        if not (_is_of_side(value) if side == "of" else _is_per_side(value)):
+            fail("E_CANON_UNIT", f"argument {s['arg']!r} is {value!r}, which is not a currency code"
+                 f"{' or shares' if side == 'per' else ''}", f"{cell_path}.args.{s['arg']}.value")
         sides.append(value)
     return f"{sides[0]}/{sides[1]}"
