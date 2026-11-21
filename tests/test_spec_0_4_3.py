@@ -233,7 +233,7 @@ class InheritanceTest(unittest.TestCase):
         self.assertEqual([datumesh.licence_tier(x) for x in ("CC0-1.0", "PDDL-1.0", "MIT", "Apache-2.0", "CC-BY-4.0",
                                                              "OGL-UK-3.0", "CC-BY-SA-4.0", "ODbL-1.0", "CC-BY-NC-4.0",
                                                              URL, "mit")],
-                         [1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 4])
+                         [1, 1, 3, 3, 3, 3, 4, 4, 5, 5, 5])  # spec-0.6.2: public information is tier 2, the rest move up
 
     def test_caller_errors(self) -> None:
         with self.assertRaises(TypeError):

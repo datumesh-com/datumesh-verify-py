@@ -228,7 +228,7 @@ class ResolutionTest(unittest.TestCase):
                 got = unit_code(obj["descriptor"], obj["cell"])
                 self.assertEqual(got, v["unit"] if v["valid"] else v["error"])
                 n += 1
-        self.assertEqual(n, 13)
+        self.assertEqual(n, 44)  # spec-0.6.2: 31 new (13 valid, 18 invalid)
 
     def test_resolution_cases(self) -> None:
         # Codes and results confirmed against the reference tool (see DEFECTS.md for the unstated rules).
