@@ -359,7 +359,7 @@ class PublicLicenceGrammarTest(unittest.TestCase):
         v = vector("receipt/licence-public")
         r = json.loads(v["input"])
         self.assertEqual(r["licence"], SEC)
-        self.assertEqual(datumesh.canonicalize(v["input"], "receipt").decode(), v["canonical"])
+        self.assertEqual(datumesh.receipt_payload(v["input"]).decode(), v["canonical"])
         self.assertTrue(datumesh.verify(v["input"], env_keys(v["keys"])).ok)
         for lic, want in (("public:", "E_CANON_LICENCE"), ("public:http://a.example/", "E_CANON_LICENCE"),
                           ("public:https://a.example/" + "x" * 600, "E_CANON_LIMIT"),
