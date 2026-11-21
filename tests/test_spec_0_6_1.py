@@ -179,8 +179,8 @@ class DescribePublisherTest(unittest.TestCase):
 
 class ApiTest(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.6.1")
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.1")
+        self.assertEqual(datumesh.__version__, "0.6.2")
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.2")
 
     def test_no_new_codes(self) -> None:
         # spec-0.6.1 adds no error code: a dotted segment is E_CANON_NAME, a publisher mismatch E_DESCRIBE
