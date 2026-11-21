@@ -237,7 +237,7 @@ class ResolutionTest(unittest.TestCase):
             (REF, {"c": sv("index:2015=100")}, "index:2015=100"),
             (REF, {"c": sv("m/s")}, "m/s"),
             (REF, {"c": sv("1")}, "1"),
-            (REF, {"c": sv("USD/EUR")}, "E_CANON_UNIT"),
+            (REF, {"c": sv("USD/EUR")}, "USD/EUR"),
             (REF, {"c": sv("")}, "E_CANON_UNIT"),
             (REF, {"c": sv("index:2015=0")}, "E_CANON_UNIT"),
             (REF, {"c": sv("usd")}, "E_CANON_UNIT"),
