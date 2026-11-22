@@ -554,11 +554,11 @@ class NamedTestCaseTest(unittest.TestCase):
 
 class SurfaceTest(unittest.TestCase):
     def test_versions(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.6.2")
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.2")
+        self.assertEqual(datumesh.__version__, "0.7.0")  # superseded by the 0.7.0 bump
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.0")
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertRegex(text, r'(?m)^version = "0\.6\.2"$')
-        self.assertIn("spec-0.6.2", text)
+        self.assertRegex(text, r'(?m)^version = "0\.7\.0"$')
+        self.assertIn("spec-0.7.0", text)
         self.assertNotIn("spec-0.6.1", text)
 
 

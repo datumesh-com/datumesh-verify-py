@@ -344,8 +344,8 @@ class CodesTest(unittest.TestCase):
 
     def test_closed_lists(self) -> None:
         self.assertEqual(datumesh.KEY_NORMALISATIONS, ("none", "upper_ascii", "nfc_strict", "arabic_skeleton",
-                                                       "hebrew_consonantal", "greek_unaccented"))
-        self.assertEqual(datumesh.RESOLUTION_KINDS, ("alias", "default", "lookup", "method"))
+                                                       "hebrew_consonantal", "greek_unaccented", "label_fold"))  # label_fold: spec-0.7.0 (K8)
+        self.assertEqual(datumesh.RESOLUTION_KINDS, ("alias", "default", "lookup", "method", "chain"))  # chain: spec-0.7.0 (16.7)
         self.assertIn("class", datumesh.KINDS)  # canonicalize(descriptor, "class")
 
 
@@ -1423,6 +1423,10 @@ NORMALISATION: List[Tuple[str, str, bool]] = [
     ("greek_unaccented", "", False), ("greek_unaccented", "λόγος", False),
     ("greek_unaccented", "ά", False), ("greek_unaccented", "ϊ", False),
     ("greek_unaccented", "ὁ", False), ("greek_unaccented", "ᾳ", False),
+    # label_fold (spec-0.7.0, K8): a value is its own folding
+    ("label_fold", "apple", True), ("label_fold", "green apple", True), ("label_fold", "strasse", True),
+    ("label_fold", "Apple", False), ("label_fold", "green  apple", False), ("label_fold", " apple", False),
+    ("label_fold", "stra\u00dfe", False), ("label_fold", "", False),
     ("greek_unaccented", "é", False), ("greek_unaccented", "ά", False),
     ("greek_unaccented", "ä", False), ("greek_unaccented", "ᾳ", False),
 ]
@@ -1877,7 +1881,7 @@ class DescribeTest(unittest.TestCase):
     def test_the_vectors(self) -> None:
         for v in vectors_of("describe"):
             with self.subTest(v["id"]):
-                res = datumesh.check_describe(v["input"], v["classes"], v.get("functions"))  # functions: 6d5633e
+                res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))  # functions: 6d5633e
                 if v["valid"]:
                     self.assertEqual((res.ok, res.code), (True, "OK"))
                 else:

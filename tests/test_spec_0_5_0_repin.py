@@ -459,7 +459,7 @@ class DescribeStepsTest(unittest.TestCase):
                     "invalid/describe-class-not-string"):
             v = vector(vid)
             with self.subTest(vid):
-                res = datumesh.check_describe(v["input"], v["classes"], v.get("functions"))
+                res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))
                 self.assertEqual((res.ok, res.code), (False, "E_DESCRIBE"))
 
     def test_6_functions_are_an_optional_third_argument(self) -> None:
@@ -531,7 +531,7 @@ class DescribeStepsTest(unittest.TestCase):
                     "invalid/describe-class-returns"):
             v = vector(vid)
             with self.subTest(vid):
-                res = datumesh.check_describe(v["input"], v["classes"], v.get("functions"))
+                res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))
                 self.assertEqual((res.ok, res.code), (v["valid"], "OK" if v["valid"] else v["error"]))
 
     def test_every_describe_vector_with_its_functions(self) -> None:
@@ -539,7 +539,7 @@ class DescribeStepsTest(unittest.TestCase):
         self.assertEqual(len(vs), 143)  # 24 + 22 of spec-0.6.0 + 19 of spec-0.6.1 + 78 of the classes round and the 0.7 round (datumesh-spec-cr 8ca67ea)
         for v in vs:
             with self.subTest(v["id"]):
-                res = datumesh.check_describe(v["input"], v["classes"], v.get("functions"))
+                res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))
                 self.assertEqual((res.ok, res.code), (v["valid"], "OK" if v["valid"] else v["error"]))
                 self.assertEqual(res.kind is None, not v["valid"])
 

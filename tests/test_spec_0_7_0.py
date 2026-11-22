@@ -183,8 +183,9 @@ class NotCoveredWithdrawalTest(unittest.TestCase):
         self.assertEqual(nc(NCBODY, dict(NCREQ, asof="2024-03-16T08:59:59.999999Z")).code, "E_ENVELOPE")
         self.assertEqual(nc(NCBODY, {"cell_id": NCREQ["cell_id"]}).code, "OK")  # no asof sent: nothing to compare
         fn_hash = NCBODY["receipt"]["cell"]["fn_hash"]
-        self.assertEqual(nc(NCBODY, dict(NCREQ, fn_hash=fn_hash)).code, "OK")
-        self.assertEqual(nc(NCBODY, dict(NCREQ, fn_hash="1" * 64)).code, "E_ENVELOPE")
+        pinned = dict(NCBODY, fn_hash=fn_hash)  # a pinned answer echoes fn_hash (5.5 step 3a)
+        self.assertEqual(nc(pinned, dict(NCREQ, fn_hash=fn_hash)).code, "OK")
+        self.assertEqual(nc(pinned, dict(NCREQ, fn_hash="1" * 64)).code, "E_ENVELOPE")
         self.assertEqual(nc(dict(NCBODY, fn_hash="1" * 64)).code, "E_ENVELOPE")  # step 6: fn_hash equals the receipt's
         self.assertEqual(nc(dict(NCBODY, fn_hash=fn_hash)).code, "OK")
 
@@ -299,7 +300,7 @@ class SliceMembersWhatifTest(unittest.TestCase):
         swapped = edit(body, ("scenario", "overrides"), list(reversed(ovs)))
         self.assertEqual(scen(swapped, v["request"]).code, "E_ENVELOPE")
         with self.assertRaises((TypeError, ValueError)):  # the request's own overrides are not sorted by id
-            scen(swapped, edit(v["request"], ("overrides"), list(reversed(v["request"]["overrides"]))))
+            scen(swapped, edit(v["request"], ("overrides",), list(reversed(v["request"]["overrides"]))))
 
     def test_malformed_request_descriptions(self) -> None:
         self.assertEqual(scen(MBODY).code, "OK")  # the well-formed description is accepted
