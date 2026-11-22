@@ -1,6 +1,6 @@
 ## 0.7.0 (spec-0.7.0, draft)
 
-Conforms to the Datumesh specification revision `spec-0.7.0` (draft; spec commit `99f2493` of `datumesh-spec-cr` 8ca67ea): the vectors of the revision (2134 in all; 1342 run by verifier libraries, the 792 formula-dialect vectors skipped, `call` included). Additions only for verifier libraries: no existing receipt, descriptor, unit or hash changes. The breaking change of the revision (an inherited method reads the cell of the class that defines it, 16.3, D115) concerns formula evaluation, which this library does not perform.
+Conforms to the Datumesh specification revision `spec-0.7.0` (draft; spec commit `6d0a5c5` of `datumesh-spec-cr`): the vectors of the revision (2138 in all; 1344 run by verifier libraries, the 794 formula-evaluator vectors skipped, `call` included). Step 7.5 (SPEC 10.1) bounds a computed receipt's `tx` from below by its latest input's `tx` (at or after it, as before at or before `asof`), where 0.7.0 drafts required equality. Additions only for verifier libraries: no existing receipt, descriptor, unit or hash changes. The breaking change of the revision (an inherited method reads the cell of the class that defines it, 16.3, D115) concerns formula evaluation, which this library does not perform.
 
 Added:
 

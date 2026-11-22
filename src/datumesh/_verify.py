@@ -232,9 +232,10 @@ def _recompute(r: Dict[str, Any], recompute: Mapping[str, Any], sources: Tuple[_
         if latest_tx is None or sub["tx"] > latest_tx:
             latest_tx = sub["tx"]
         plain[h] = sub
-    # the latest tx of every input receipt, members included; none (only empty slices, or no inputs): no rule
-    if latest_tx is not None and r["tx"] != latest_tx:
-        fail("E_TIME_ORDER", f"a computed cell's tx is the latest input tx ({latest_tx})", "$.tx")
+    # the latest tx of every input receipt, members included; none (only empty slices, or no inputs): no rule.
+    # A lower bound (SPEC 10.1 step 7.5, spec 6d0a5c5): tx at or after it, and at or before asof (step 4).
+    if latest_tx is not None and r["tx"] < latest_tx:
+        fail("E_TIME_ORDER", f"a computed cell's tx is at or after the latest input tx ({latest_tx})", "$.tx")
     # a withdrawal (spec-0.7.0, 8.1) states no value to compare: the cell has none from its asof on
     if "withdrawn" in r:
         return "recomputed"
