@@ -19,15 +19,15 @@ class ConformanceTest(unittest.TestCase):
         counts = collections.Counter(v["kind"] for v in load_vectors())
         # spec-0.5.0 (SPEC 14, c8896ad): 1474 vectors; 818 for verifier libraries, the rest (call included) for
         # implementations of the formula dialect. spec-0.4.3 had 1236 and 651; 7bed002 had 1426 and 778; 6d5633e 1466 and 818 (c8896ad adds 8 dialect vectors).
-        self.assertEqual(sum(counts.values()), 2134, counts)  # spec-0.7.0 draft (8ca67ea): 264 more than spec-0.6.2 (classes round 190, 0.7 round 74); spec-0.6.0 (640898c) adds 90, 941d9b5 five more, 0.6.1 142, 0.6.2 159
-        self.assertEqual(len(verifier_vectors()), 1342, counts)  # 8ca67ea (spec-0.7.0 draft): 194 more for verifier libraries, 16 of them find-result; earlier: 84 new for verifier libraries (79 + 5), 11 call; 0.6.1: 122; 0.6.2: 124 (159, 35 for the formula dialect)
+        self.assertEqual(sum(counts.values()), 2138, counts)  # spec 6d0a5c5: 4 more than 8ca67ea (2 receipt, 2 formula-eval); spec-0.7.0 draft (8ca67ea): 264 more than spec-0.6.2 (classes round 190, 0.7 round 74); spec-0.6.0 (640898c) adds 90, 941d9b5 five more, 0.6.1 142, 0.6.2 159
+        self.assertEqual(len(verifier_vectors()), 1344, counts)  # 8ca67ea (spec-0.7.0 draft): 194 more for verifier libraries, 16 of them find-result; earlier: 84 new for verifier libraries (79 + 5), 11 call; 0.6.1: 122; 0.6.2: 124 (159, 35 for the formula dialect)
         self.assertEqual(counts["licence"], 92, counts)  # 3 invalid new in spec-0.5.0; spec-0.6.2: 39 (27 valid, 12 invalid)
         self.assertEqual(counts["entitlement"], 32, counts)  # 6 new in spec-0.5.0; spec-0.6.2: 15 (13 valid, 2 invalid)
         self.assertEqual(counts["keys"], 31, counts)  # 17 for declarations (spec-0.4.3)
         self.assertEqual(counts["mesh"], 47, counts)  # 8 for loopback URLs, 1 for the describe endpoint
         self.assertEqual(counts["batch"], 11, counts)
         self.assertEqual(counts["call"], 104, counts)  # 11 new in spec-0.6.0 (digit-led words)
-        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 792, counts)  # 331 + 175 + 79 + 20 + 62; 0.6.1: 17 + 3 more; 0.6.2: 35 (21 formula, 14 formula-eval)
+        self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 794, counts)  # 331 + 175 + 79 + 20 + 62; 0.6.1: 17 + 3 more; 0.6.2: 35 (21 formula, 14 formula-eval)
         self.assertEqual(counts["unit"], 44, counts)  # spec-0.6.2: 31 new
         self.assertEqual(counts["envelope"], 264, counts)  # spec-0.6.2: 5; 25 new in spec-0.5.0, 36 in spec-0.6.0, 5 more in 941d9b5, 9 in 0.6.1
         self.assertEqual(counts["slice"], 18, counts)
