@@ -41,7 +41,7 @@ class ConformanceTest(unittest.TestCase):
         self.assertEqual(counts["define"], 35, counts)  # 3 valid, 4 invalid; spec-0.6.1 adds 28 (10 valid)
         # 30 slice-lineage receipt vectors (13 valid, 17 invalid); invalid/receipt-slice is from spec-0.1
         lineage = [v for v in vectors_of("receipt") if v["id"].startswith(("receipt/slice-", "invalid/receipt-slice-"))]
-        self.assertEqual((len(lineage), sum(v["valid"] for v in lineage)), (30, 13), counts)
+        self.assertEqual((len(lineage), sum(v["valid"] for v in lineage)), (31, 14), counts)
         # every kind is one the runner knows (or skips)
         for v in load_vectors():
             self.assertIn(v["kind"], ("jcs", "scalar", "cell", "ref", "function", "uri", "keyid", "keys",
