@@ -17,7 +17,8 @@ from ._keys import _Source, key_sources
 from ._verify import _signed
 
 #: spec-0.5.0 (16.7): the kinds of a ``resolved`` resolution (5.5).
-RESOLUTION_KINDS: Tuple[str, ...] = ("alias", "default", "lookup", "method")
+#: The kinds of a ``resolved`` resolution (5.5, 16.7). ``chain`` (spec-0.7.0, K10) is one per link of a chained call.
+RESOLUTION_KINDS: Tuple[str, ...] = ("alias", "default", "lookup", "method", "chain")
 #: spec-0.5.0 (5.5): the members that carry what a short call resolved and which class a name shadows; allowed
 #: on the outcomes that answer with a cell or refuse it, not on rate_limited, bad_request or pending.
 SHORT_CALL_MEMBERS: Tuple[str, ...] = ("resolved", "shadows")
@@ -29,7 +30,9 @@ OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
            ("superseded_by", "reason", "fn_hash") + SHORT_CALL_MEMBERS),
     "stale": (range(200, 201), ("receipt", "trust", "age_seconds"),
               ("superseded_by", "reason", "fn_hash") + SHORT_CALL_MEMBERS),
-    "not_covered": (range(404, 405), (), ("fault", "error", "fn_hash") + SHORT_CALL_MEMBERS),
+    # since spec-0.7.0: a withdrawal (8.1) as receipt, with trust and reason; a label's answer (16.7) as reason alone
+    "not_covered": (range(404, 405), (), ("fault", "error", "fn_hash", "receipt", "reason", "trust")
+                    + SHORT_CALL_MEMBERS),
     "unlicensed": (range(403, 404), (), ("fn_hash",) + SHORT_CALL_MEMBERS),
     "payment_required": (range(402, 403), ("quote",), ("fn_hash",) + SHORT_CALL_MEMBERS),
     "rate_limited": (range(429, 430), ("retry_after_seconds",), ("fn_hash",)),
@@ -39,8 +42,9 @@ OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
     "scenario": (range(200, 201), ("scenario",), ("fn_hash", "resolved")),  # spec-0.6.0 (5.9)
 }
 #: spec-0.6.0 (5.9, 10.2): the codes of a whatif request. E_WHATIF_UNSUPPORTED is a bad_request's, when the request had
-#: solve; E_SLICE_MEMBER a bad_request's, when it had overrides; E_WHATIF_NO_SOLUTION the fault of a not_covered
-#: envelope, when it had solve. No error envelope carries the first or the last.
+#: solve; E_WHATIF_NO_SOLUTION the fault of a not_covered envelope, when it had solve. No error envelope carries either.
+#: E_SLICE_MEMBER (spec-0.7.0, 5.9) is a bad_request's: a members override that also has add or remove, or a member that
+#: is not a member of its slice.
 WHATIF_UNSUPPORTED = "E_WHATIF_UNSUPPORTED"
 WHATIF_NO_SOLUTION = "E_WHATIF_NO_SOLUTION"
 SLICE_MEMBER = "E_SLICE_MEMBER"
@@ -95,7 +99,8 @@ class Scenario:
 
     ``cell`` is the cell asked (a dict, 4.4); ``type`` and ``value`` its result under the overrides; ``asof`` the
     instant evaluated as of; ``overrides`` the request's overrides, canonical (value overrides as
-    ``{"cell", "value"}``, slice overrides as ``{"slice", "add", "remove"}``), sorted by id; ``solved``, present
+    ``{"cell", "value"}``, slice overrides as ``{"slice", "add", "remove"}`` or, since spec-0.7.0, as
+    ``{"slice", "members"}``), sorted by id; ``solved``, present
     exactly when the request had ``solve``, is ``{"vary": <cell>, "value": <number>}``, the value found.
     """
 
@@ -165,6 +170,9 @@ class EnvelopeResult:
     scenario: Optional[Scenario] = None
     #: spec-0.6.0: the cycle of an ``error`` with E_EVAL_UNAVAILABLE (``path``, ``fixes``), else None.
     cycle: Optional[Dict[str, Any]] = None
+    #: spec-0.7.0: the ``reason`` a withdrawal's not_covered gives (its ``withdrawn`` text), or a label's, or a
+    #: superseded receipt's; else None.
+    reason: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -277,7 +285,7 @@ def _shape_resolved(v: Any, path: str) -> None:
         rp = f"{path}.resolutions[{i}]"
         if not isinstance(r, dict):
             _bad("a resolution is an object", rp)
-        is_lookup = r.get("kind") == "lookup"
+        is_lookup = r.get("kind") in ("lookup", "chain")  # a chain's resolution has asof too (spec-0.7.0, 5.5)
         allowed = {"from", "kind", "to"} | ({"asof"} if is_lookup else set())
         if set(r) != allowed:
             _bad("a resolution has exactly from, kind and to, and asof when it is a lookup", rp)
@@ -388,11 +396,10 @@ def _cycle(v: Any, path: str) -> None:
 
 
 def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, member: bool = False,
-             mesh: Optional[str] = None, whatif: bool = False, solve: bool = False) -> Dict[str, Any]:
+             mesh: Optional[str] = None, solve: bool = False) -> Dict[str, Any]:
     """Step 2: the members against the table and rules of SPEC 5.5 (and 5.6 at the slice endpoint, where
     ``ok`` is a page; ``member``: a page's member, an ``ok`` or ``stale`` envelope). ``numbers`` holds the
-    source text of the top-level members that are JSON numbers. ``whatif``: the request had overrides, ``solve``:
-    it had solve (spec-0.6.0, 5.9)."""
+    source text of the top-level members that are JSON numbers. ``solve``: the request had solve (spec-0.6.0, 5.9)."""
     if not isinstance(env, dict):
         _bad("an envelope is a JSON object", path)
     if "outcome" not in env:
@@ -415,10 +422,20 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
     for name in sorted(required):
         if name not in env:
             _bad(f"outcome {outcome!r} requires member {name!r}", path)
-    if "reason" in env and "superseded_by" not in env:
-        _bad("reason is only present with superseded_by", f"{path}.reason")
+    if "reason" in env and "superseded_by" not in env and outcome != "not_covered":
+        _bad("reason is only present with superseded_by, or with not_covered (5.5, 16.7)", f"{path}.reason")
     if "fault" in env and "error" in env:
         _bad("not_covered carries fault or error, not both", f"{path}.error")
+    if outcome == "not_covered":  # spec-0.7.0 (R1, 5.5): a withdrawal with its trust, or a label's reason alone
+        if ("receipt" in env) != ("trust" in env):
+            _bad("not_covered carries receipt and trust together, or neither", path)
+        if "receipt" in env:
+            if not isinstance(env["receipt"], dict) or "withdrawn" not in env["receipt"]:
+                _bad("not_covered carries a withdrawal as its receipt (8.1), or none", f"{path}.receipt")
+            if "reason" not in env or "fault" in env or "error" in env:
+                _bad("a withdrawal in not_covered carries reason, and neither fault nor error", f"{path}.receipt")
+        elif "reason" in env and ("fault" in env or "error" in env):
+            _bad("a label's not_covered (16.7) carries reason alone, neither fault nor error", f"{path}.reason")
     if (env.get("error") == FOREIGN) != ("detail" in env):  # spec-0.4.3
         _bad("detail is present exactly when error is E_FOREIGN_UNAVAILABLE", f"{path}.detail")
     if "cycle" in env and env.get("error") != "E_EVAL_UNAVAILABLE":  # spec-0.6.0 (15.12)
@@ -432,10 +449,9 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
                 _bad(f"detail is one of {', '.join(FOREIGN_DETAILS)}", p)
         elif name == "error":
             if outcome == "bad_request":
-                allowed_codes = BAD_REQUEST_CODES | {"E_JOB_UNKNOWN"}
-                if whatif:  # spec-0.6.0 (5.9): an override error, and a solve the mesh does not offer
-                    allowed_codes = allowed_codes | {SLICE_MEMBER}
-                if solve:
+                # spec-0.7.0 (5.9): a members override that is malformed, or a member not of its slice
+                allowed_codes = BAD_REQUEST_CODES | {"E_JOB_UNKNOWN", SLICE_MEMBER}
+                if solve:  # spec-0.6.0 (5.9): a solve the mesh does not offer
                     allowed_codes = allowed_codes | {WHATIF_UNSUPPORTED}
             elif outcome == "not_covered":
                 allowed_codes = NOT_COVERED_CODES
@@ -473,7 +489,7 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
                 _bad("scenario is an object", p)
         elif name == "quote":
             _quote(v, p)
-        elif name == "reason":
+        elif name == "reason":  # a superseded receipt's, a withdrawal's (its text) or a label's (16.7)
             try:
                 if not isinstance(v, str) or v == "":
                     raise DatumeshError("E_CANON_STRING", "not a non-empty string")
@@ -571,15 +587,29 @@ def _id(v: Any) -> str:
 
 
 def _override(o: Any) -> str:
-    """One override of a whatif request or scenario (SPEC 5.9, spec-0.6.0), checked by its shape and its
-    members' forms: ``{"cell", "value"}`` or ``{"slice", "add", "remove"}``. Returns its id (the cell's or the
-    slice's). Raises DatumeshError."""
+    """One override of a whatif request or scenario (SPEC 5.9, spec-0.6.0, spec-0.7.0), checked by its shape and its
+    members' forms: ``{"cell", "value"}``, ``{"slice", "add", "remove"}`` or, since spec-0.7.0 (R3), ``{"slice",
+    "members"}``, which replaces the slice's whole member set; its members are sorted by cell id, each once.
+    Returns its id (the cell's or the slice's). Raises DatumeshError."""
     if not isinstance(o, dict):
         raise DatumeshError("E_SCHEMA", "an override is an object", None)
     if set(o) == {"cell", "value"}:
         _model.validate_cell(o["cell"], "cell")
         _model.validate_scalar(o["value"], "value")
         return _id(o["cell"])
+    if set(o) == {"slice", "members"}:
+        _model.validate_slice(o["slice"], "slice")
+        if not isinstance(o["members"], list):
+            raise DatumeshError("E_SCHEMA", "members is an array of {cell, value}", None)
+        for m in o["members"]:
+            if not isinstance(m, dict) or set(m) != {"cell", "value"}:
+                raise DatumeshError("E_SCHEMA", "a member is {cell, value}", None)
+            _model.validate_cell(m["cell"], "members")
+            _model.validate_scalar(m["value"], "members")
+        ids = [_id(m["cell"]) for m in o["members"]]
+        if ids != sorted(ids) or len(set(ids)) != len(ids):
+            raise DatumeshError("E_CANON_SET", "the members of a slice override are sorted by cell id, each once", None)
+        return _id(o["slice"])
     if set(o) == {"slice", "add", "remove"}:
         _model.validate_slice(o["slice"], "slice")
         if not isinstance(o["add"], list) or not isinstance(o["remove"], list):
@@ -683,7 +713,7 @@ def _sorted_ids(ids: List[str], path: str) -> None:
 
 def _check_scenario_overrides(ov: Any, path: str) -> None:
     """A scenario's overrides, as the request's are: each is an override (5.9), sorted by id, each once; the
-    members of a slice override are sorted by cell id, each once."""
+    add and remove members of a slice override are sorted by cell id, each once (a members override's in _override)."""
     if not isinstance(ov, list):
         _bad("overrides is an array", path)
     ids: List[str] = []
@@ -693,7 +723,7 @@ def _check_scenario_overrides(ov: Any, path: str) -> None:
             ids.append(_override(o))
         except DatumeshError:
             _bad("an override is {cell, value} or {slice, add, remove} in canonical form (5.9)", op)
-        if isinstance(o, dict) and "slice" in o:
+        if isinstance(o, dict) and "add" in o:  # the add and remove form (a members override's are sorted in _override)
             _sorted_ids([_id(a["cell"]) for a in o["add"]], f"{op}.add")
             _sorted_ids([_id(c) for c in o["remove"]], f"{op}.remove")
     _sorted_ids(ids, path)
@@ -762,8 +792,7 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
     ``batch_item`` (5.7): an item of a batch, where a scenario is never served (5.9)."""
     at_slice = req.kind == "slice"
     whatif = req.overrides is not None  # spec-0.6.0 (5.9)
-    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh, whatif=whatif,
-                   solve=req.solve is not None)
+    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh, solve=req.solve is not None)
     outcome = env["outcome"]
     page = at_slice and outcome == "ok"
     if page and not isinstance(env["members"], list):
@@ -807,6 +836,11 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
     r: Optional[Dict[str, Any]] = None
     if "receipt" in env:  # step 4
         r, h = _verify_receipt(env["receipt"], sources, f"{path}.receipt")
+        # spec-0.7.0 (8.1): a withdrawal is not_covered, with its text as the reason; no other outcome has one
+        if outcome in ("ok", "stale") and "withdrawn" in r:
+            _bad("a withdrawal is answered not_covered, never ok or stale (8.1)", f"{path}.receipt")
+        if outcome == "not_covered" and env["reason"] != r["withdrawn"]:
+            _bad("reason is the withdrawal's withdrawn text", f"{path}.reason")
     if outcome == "scenario":  # step 5 for a whatif request (5.9): the scenario is the answer; no receipt
         scenario = _check_scenario(env, req, path)
         return EnvelopeResult(True, "OK", outcome, None, None, "well-formed envelope; a scenario, never a fact",
@@ -840,7 +874,8 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
                               int(numbers_of(tree)["estimate_seconds"]), env["poll"])
     return EnvelopeResult(True, "OK", outcome, trust, h, detail, None, fault, None, None, None, env.get("fn_hash"),
                           error, members, env.get("next"), env.get("detail"),
-                          resolved=env.get("resolved"), shadows=env.get("shadows"), cycle=env.get("cycle"))
+                          resolved=env.get("resolved"), shadows=env.get("shadows"), cycle=env.get("cycle"),
+                          reason=env.get("reason"))
 
 
 def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], req: _Request,
@@ -872,6 +907,8 @@ def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], re
         mt = trees[i] if isinstance(trees, list) and i < len(trees) else None
         _members(m, numbers_of(mt), mp, True, member=True, mesh=req.mesh)
         r, h = _verify_receipt(m["receipt"], sources, f"{mp}.receipt")
+        if "withdrawn" in r:  # spec-0.7.0 (R1, 5.6): a withdrawn cell is not a member of the page
+            _bad("a withdrawn cell is not a member of a slice page (5.6, 8.1)", f"{mp}.receipt")
         why = _model.member_of(sl, r)
         if why is not None:
             _bad(f"the member is not a cell of the slice: {why}", f"{mp}.receipt.cell")

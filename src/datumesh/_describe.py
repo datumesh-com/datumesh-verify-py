@@ -23,10 +23,20 @@ METHOD_MEMBERS = ("args", "fn", "fn_hash", "returns")
 #: spec-0.6.0 (16.8): a method entry and a function answer may carry these; ``tests`` and ``source`` since spec-0.6.0.
 METHOD_OPTIONAL = ("description", "source", "tests")
 FUNCTION_MEMBERS = ("args", "fn", "fn_hash", "kind", "returns")
-FUNCTION_OPTIONAL = ("description", "publisher", "source", "tests")
 #: spec-0.6.1 (16.8): a class answer and a function answer may carry ``publisher``, the host of their name's namespace.
-CLASS_OPTIONAL = ("publisher",)
+#: spec-0.7.0 (C2, 16.8): and ``facets``, the catalogue entry's facets (D121), in a class answer, a function answer and a
+#: find result.
+FUNCTION_OPTIONAL = ("description", "facets", "publisher", "source", "tests")
+CLASS_OPTIONAL = ("facets", "publisher")
+#: spec-0.7.0 (K9, K8, 16.8): an object answer may carry its class's extensions, and, for N[label], its resolved.
 OBJECT_MEMBERS = ("call", "kind", "methods", "object", "object_id", "short_id")
+OBJECT_OPTIONAL = ("extensions", "resolved", "same_as")
+#: spec-0.7.0 (C2, D121): the five facet keys, each a list of 1 to 8 names of at most 32 bytes.
+FACETS = ("domain", "frequency", "measure", "region", "thing")
+FACET_VALUES_LIMIT = 8
+FACET_VALUE_BYTES = 32
+#: spec-0.7.0 (C7, D122): a catalogue's domains, each with at most five top subjects.
+CATALOG_TOP_LIMIT = 5
 DESCRIPTION_LIMIT = 1024
 TEST_MEMBERS = ("branches", "count", "counterexamples", "covered")
 SOURCE_MEMBERS = ("name", "relayed_by", "takeover")
@@ -35,9 +45,10 @@ _INTEGER = re.compile(r"0|[1-9][0-9]*")
 
 @dataclass(frozen=True)
 class DescribeResult:
-    """The outcome of :func:`check_describe`. ``ok`` and ``code`` (``"OK"``, ``"E_DESCRIBE"``, ``"E_PARSE_JSON"`` or
-    ``"E_PARSE_DUPLICATE_KEY"``); ``detail`` says what failed; ``path`` where; ``kind`` (``"class"``, ``"object"``
-    or, since spec-0.6.0, ``"function"``) when the answer is ok, else None."""
+    """The outcome of :func:`check_describe` and :func:`check_find_result`. ``ok`` and ``code`` (``"OK"``,
+    ``"E_DESCRIBE"``, ``"E_PARSE_JSON"`` or ``"E_PARSE_DUPLICATE_KEY"``); ``detail`` says what failed; ``path`` where;
+    ``kind`` (``"class"``, ``"object"``, ``"function"`` since spec-0.6.0, or ``"catalog"`` since spec-0.7.0) when the
+    answer is ok, else None (a find result has none)."""
 
     ok: bool
     code: str
@@ -161,6 +172,164 @@ def _publisher(v: Any, path: str, host: str) -> None:
         raise _Bad("a publisher is the host of the namespace of class or fn (2.3)", path)
 
 
+def _facets(v: Any, path: str) -> None:
+    """``facets`` (SPEC 16.8, spec-0.7.0, D121): a non-empty object of at most the five facet keys, each a list of 1 to 8
+    names (2.2) of at most 32 bytes, ascending and unique."""
+    if not isinstance(v, dict) or not v:
+        raise _Bad("facets is a non-empty object", path)
+    for key in v:
+        p = f"{path}.{key}"
+        if key not in FACETS:
+            raise _Bad(f"a facet is one of {', '.join(FACETS)}", p)
+        values = v[key]
+        if not isinstance(values, list) or not 1 <= len(values) <= FACET_VALUES_LIMIT:
+            raise _Bad("a facet is a list of 1 to 8 names", p)
+        for x in values:
+            if not isinstance(x, str):
+                raise _Bad("a facet value is a string", p)
+            try:
+                lx.check_name(x, p)
+            except DatumeshError:
+                raise _Bad("a facet value is a name (2.2)", p) from None
+            if len(x.encode("utf-8")) > FACET_VALUE_BYTES:
+                raise _Bad(f"a facet value is at most {FACET_VALUE_BYTES} bytes", p)
+        if values != sorted(values) or len(set(values)) != len(values):
+            raise _Bad("a facet's values are ascending and unique", p)
+
+
+def _extensions(ext: Any, path: str) -> None:
+    """``extensions`` of an object answer (SPEC 16.8, K9, spec-0.7.0): the functions that extend the object's class, as
+    ``{fn, fn_hash, publisher}``, at least one, ascending by ``fn`` and unique; the publisher is the host of ``fn``."""
+    if not isinstance(ext, list) or not ext:
+        raise _Bad("extensions is a non-empty array of extensions", path)
+    for i, e in enumerate(ext):
+        p = f"{path}[{i}]"
+        if not isinstance(e, dict):
+            raise _Bad("an extension is an object", p)
+        _exact(e, ("fn", "fn_hash", "publisher"), (), p)
+        fn = _class_name(e["fn"], f"{p}.fn")
+        _hex64(e["fn_hash"], f"{p}.fn_hash")
+        _publisher(e["publisher"], f"{p}.publisher", lx.host_of(fn))
+    names = [e["fn"] for e in ext]
+    if names != sorted(names) or len(set(names)) != len(names):
+        raise _Bad("extensions is ascending by fn, and unique", path)
+
+
+def _resolved(r: Any, a: Dict[str, Any], path: str) -> None:
+    """``resolved`` of an object answer (SPEC 16.8, K8, spec-0.7.0): the object's call, and the one resolution, a lookup
+    (N[label]) whose ``to`` is the object's key encoding, with the instant the lookup was read as of."""
+    if not isinstance(r, dict):
+        raise _Bad("resolved is an object", path)
+    _exact(r, ("call", "resolutions"), (), path)
+    if not isinstance(r["call"], str) or r["call"] != a["call"]:
+        raise _Bad("resolved.call is the object's call", f"{path}.call")
+    res = r["resolutions"]
+    if not isinstance(res, list) or len(res) != 1:
+        raise _Bad("resolutions holds the lookup resolution only", f"{path}.resolutions")
+    x, p = res[0], f"{path}.resolutions[0]"
+    if not isinstance(x, dict):
+        raise _Bad("a resolution is an object", p)
+    _exact(x, ("asof", "from", "kind", "to"), (), p)
+    for k in ("from", "kind", "to"):
+        if not isinstance(x[k], str):
+            raise _Bad(f"a resolution's {k} is a string", f"{p}.{k}")
+    if x["kind"] != "lookup":
+        raise _Bad("the resolution is a lookup", f"{p}.kind")
+    try:
+        if not isinstance(x["asof"], str):
+            raise DatumeshError("E_CANON_INSTANT", "not a string")
+        lx.check_instant(x["asof"], None)
+    except DatumeshError:
+        raise _Bad("asof is an instant", f"{p}.asof") from None
+    try:
+        d = parse_key(x["to"])
+    except DatumeshError:
+        raise _Bad("the lookup's to is a key encoding (16.5)", f"{p}.to") from None
+    obj = a["object"]
+    same = d["class"] == obj["class"] and set(d["keys"]) == set(obj["keys"]) and all(
+        format_key(d["keys"][k]) == obj["keys"][k]["value"] if "class" in d["keys"][k]
+        else d["keys"][k] == obj["keys"][k] for k in d["keys"])
+    if not same:
+        raise _Bad("the lookup's to is the key encoding of the object", f"{p}.to")
+
+
+def _count(tree: Any, path_keys: Tuple[Any, ...], v: Any, path: str) -> int:
+    """A non-negative integer (5.5's integer rule: written 0 or without a leading zero, no fraction or exponent)."""
+    lit = _literal_at(tree, path_keys)
+    if lit is None:  # the answer was given parsed: an integer is a Python int
+        if type(v) is not int or v < 0:
+            raise _Bad("a count is a non-negative integer (5.5)", path)
+        return v
+    if not _INTEGER.fullmatch(lit):  # 1.0 and 1e0 are not integers
+        raise _Bad("a count is a non-negative integer (5.5)", path)
+    return int(lit)
+
+
+def _literal_at(tree: Any, keys: Tuple[Any, ...]) -> Optional[str]:
+    """The source text of the number at ``keys`` (dict keys and list indexes) of ``tree``; None when the answer was
+    given parsed, "" when what is there is not a number."""
+    if tree is None:
+        return None
+    node = tree
+    for k in keys:
+        if isinstance(node, dict) and isinstance(k, str):
+            node = node.get(k)
+        elif isinstance(node, list) and isinstance(k, int) and 0 <= k < len(node):
+            node = node[k]
+        else:
+            return ""
+    return str(node) if isinstance(node, NumberText) else ""
+
+
+def _catalog(doc: Dict[str, Any], tree: Any) -> None:
+    """``describe`` of ``<host>/catalog`` (SPEC 16.8, C7, spec-0.7.0, D122): the host, the rule's URL, and the domains by
+    number of subjects, descending, then by name; each with its label, its counts and 1 to 5 top subjects, each a key
+    encoding, a label and the full name of its rank-1 source."""
+    _exact(doc, ("domains", "host", "kind", "rule"), (), "$")
+    _dns(doc["host"], "host", "host is a DNS name (2.1)")
+    if not isinstance(doc["rule"], str) or doc["rule"] != f"https://{doc['host']}/catalog/rule":
+        raise _Bad("rule is the https URL of /catalog/rule on this host", "rule")
+    if not isinstance(doc["domains"], list):
+        raise _Bad("domains is an array", "domains")
+    last: Optional[Tuple[int, str]] = None
+    for i, d in enumerate(doc["domains"]):
+        p = f"domains[{i}]"
+        if not isinstance(d, dict):
+            raise _Bad("a domain is an object", p)
+        _exact(d, ("domain", "label", "names", "subjects", "top"), (), p)
+        if not isinstance(d["domain"], str):
+            raise _Bad("a domain is a name", f"{p}.domain")
+        try:
+            lx.check_name(d["domain"], f"{p}.domain")
+        except DatumeshError:
+            raise _Bad("a domain is a name (2.2)", f"{p}.domain") from None
+        if not isinstance(d["label"], str):
+            raise _Bad("a label is a string", f"{p}.label")
+        _count(tree, ("domains", i, "names"), d["names"], f"{p}.names")
+        subjects = _count(tree, ("domains", i, "subjects"), d["subjects"], f"{p}.subjects")
+        top = d["top"]
+        if not isinstance(top, list) or not 1 <= len(top) <= CATALOG_TOP_LIMIT:
+            raise _Bad(f"top is a list of 1 to {CATALOG_TOP_LIMIT} subjects", f"{p}.top")
+        for j, t in enumerate(top):
+            tp = f"{p}.top[{j}]"
+            if not isinstance(t, dict):
+                raise _Bad("a subject is an object", tp)
+            _exact(t, ("label", "source", "subject"), (), tp)
+            if not isinstance(t["label"], str):
+                raise _Bad("a label is a string", f"{tp}.label")
+            if not isinstance(t["subject"], str):
+                raise _Bad("a subject is a key encoding", f"{tp}.subject")
+            try:
+                parse_key(t["subject"])
+            except DatumeshError:
+                raise _Bad("a subject is a key encoding (16.5)", f"{tp}.subject") from None
+            _class_name(t["source"], f"{tp}.source")
+        key = (-subjects, d["domain"])
+        if last is not None and key <= last:
+            raise _Bad("domains are by subjects, descending, then by name, each once", p)
+        last = key
+
+
 def _held_classes(classes: Mapping[str, Any]) -> Dict[str, Tuple[str, Dict[str, Any]]]:
     """The held class descriptors by their class hash: (name, flattened descriptor). A held descriptor that is not a
     valid class descriptor is not held."""
@@ -198,6 +367,8 @@ def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]]
     name = _class_name(a["class"], "class")
     if "publisher" in a:
         _publisher(a["publisher"], "publisher", lx.host_of(name))
+    if "facets" in a:
+        _facets(a["facets"], "facets")
     h = _hex64(a["class_hash"], "class_hash")
     desc = a["descriptor"]
     if not isinstance(desc, dict):
@@ -219,8 +390,11 @@ def _class_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]]
         if not isinstance(entry, dict):
             raise _Bad("a method entry is an object", mp)
         _exact(entry, METHOD_MEMBERS, METHOD_OPTIONAL, mp)
-        if entry["fn"] != f"{name}/{m}":
-            raise _Bad("a method's fn is <class>/<method>", f"{mp}.fn")
+        # 16.3 (K5, spec-0.7.0): a method is the class's own, or an inherited one's defining class's, D/m
+        fn = entry["fn"]
+        named = isinstance(fn, str) and (fn == f"{name}/{m}" or (fn.endswith(f"/{m}") and "/" in fn))
+        if not named:
+            raise _Bad("a method's fn is <class>/<method>, or its defining class's (16.3)", f"{mp}.fn")
         if entry["fn_hash"] != desc["methods"][m]:
             raise _Bad("a method's fn_hash is the descriptor's", f"{mp}.fn_hash")
         if not isinstance(entry["args"], dict):
@@ -298,6 +472,8 @@ def _function_answer(a: Dict[str, Any], functions: Dict[str, Dict[str, Any]], tr
     description, tests and source. With its descriptor held (found by fn_hash), args (all of them) and returns are
     the descriptor's signature's (step 6)."""
     _exact(a, FUNCTION_MEMBERS, FUNCTION_OPTIONAL, "a function answer")
+    if "facets" in a:
+        _facets(a["facets"], "facets")
     if not isinstance(a["fn"], str):
         raise _Bad("fn is a function name (2.3)", "fn")
     try:
@@ -337,7 +513,7 @@ def _function_answer(a: Dict[str, Any], functions: Dict[str, Dict[str, Any]], tr
 
 
 def _object_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]]) -> None:
-    _exact(a, OBJECT_MEMBERS, ("same_as",), "an object answer")
+    _exact(a, OBJECT_MEMBERS, OBJECT_OPTIONAL, "an object answer")
     obj = a["object"]
     if not isinstance(obj, dict):
         raise _Bad("object is an object", "object")
@@ -371,6 +547,10 @@ def _object_answer(a: Dict[str, Any], held: Dict[str, Tuple[str, Dict[str, Any]]
             raise _Bad("a method name is a name (2.2)", "methods") from None
     if sorted(set(methods)) != methods or len(set(methods)) != len(methods):
         raise _Bad("methods are ascending, each once", "methods")
+    if "extensions" in a:
+        _extensions(a["extensions"], "extensions")
+    if "resolved" in a:
+        _resolved(a["resolved"], a, "resolved")
     if h in held:
         _, desc = held[h]
         if set(keys) != set(desc["keys"]):
@@ -417,6 +597,10 @@ def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mappin
         # the source text of the numbers, when the answer is text: 1.0 and 1e0 are not integers (16.8)
         tree = number_tree(answer) if isinstance(answer, (str, bytes, bytearray, memoryview)) else None
         kind = data.get("kind")
+        if kind == "catalog":
+            _catalog(data, tree)
+            return DescribeResult(True, "OK", "a catalogue: its domains, counts and top subjects agree", None,
+                                  "catalog")
         if kind == "class":
             _class_answer(data, held, fns, tree)
             return DescribeResult(True, "OK", "a class answer: its descriptor, hash and methods agree", None, "class")
@@ -428,7 +612,33 @@ def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mappin
             _function_answer(data, fns, tree)
             return DescribeResult(True, "OK", "a function answer: its signature agrees with the held descriptor, if "
                                   "one is held", None, "function")
-        raise _Bad("kind is class, object or function", "kind")
+        raise _Bad("kind is class, object, function or catalog", "kind")
+    except _Bad as b:
+        return DescribeResult(False, "E_DESCRIBE", b.detail, b.path, None)
+    except DatumeshError as e:
+        if e.code in ("E_PARSE_JSON", "E_PARSE_DUPLICATE_KEY"):
+            return DescribeResult(False, e.code, e.detail, e.path, None)
+        return DescribeResult(False, "E_DESCRIBE", e.detail, e.path, None)
+
+
+def check_find_result(result: Union[str, bytes, Mapping[str, Any]]) -> DescribeResult:
+    """Check one result of a ``find`` (SPEC 9.6, C2, spec-0.7.0; 16.8): its members are the mesh's, and ``publisher``
+    (the host of ``fn``), ``source`` and ``facets`` are checked as a describe answer checks them. ``result`` is one
+    result's JSON text or bytes (strict, 6.1) or a parsed object. Returns a :class:`DescribeResult`; a failure is
+    E_DESCRIBE, or 6.1's code for text that is not strict JSON. Never raises for an invalid result."""
+    try:
+        data = load(result)
+        if not isinstance(data, dict):
+            raise _Bad("a find result is an object", "$")
+        if "facets" in data:
+            _facets(data["facets"], "facets")
+        if "publisher" in data:
+            if not isinstance(data.get("fn"), str):
+                raise _Bad("a publisher needs its fn", "publisher")
+            _publisher(data["publisher"], "publisher", lx.host_of(data["fn"]))
+        if "source" in data:
+            _relay_source(data["source"], "source")
+        return DescribeResult(True, "OK", "a find result: its publisher, source and facets agree", None, None)
     except _Bad as b:
         return DescribeResult(False, "E_DESCRIBE", b.detail, b.path, None)
     except DatumeshError as e:

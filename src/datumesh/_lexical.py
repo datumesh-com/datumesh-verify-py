@@ -292,11 +292,14 @@ def check_typed_value(type_: str, value: Any, path_type: Optional[str], path_val
 
 # ---------------------------------------------------------------- spec-0.5.0: unrooted hosts and loopback URLs
 
-#: The key normalisation rules of SPEC 16.4 (spec-0.5.0), a closed list in its order.
+#: The key normalisation rules of SPEC 16.4, a closed list in its order. ``label_fold`` (spec-0.7.0, K8) is the rule
+#: of a label: a function's string argument that names an object may carry it, a class key may not.
 KEY_NORMALISATIONS: Tuple[str, ...] = ("none", "upper_ascii", "nfc_strict", "arabic_skeleton", "hebrew_consonantal",
-                                       "greek_unaccented")
+                                       "greek_unaccented", "label_fold")
 #: The rules a declaration may name (7): every rule of 16.4 but ``none``, which is written by absence.
 KEY_RULES: Tuple[str, ...] = KEY_NORMALISATIONS[1:]
+#: The rules a class key may name (16.1): every rule but ``label_fold``, which folds a label and not a key.
+CLASS_KEY_RULES: Tuple[str, ...] = tuple(r for r in KEY_NORMALISATIONS if r != "label_fold")
 
 
 _LOOPBACK_ORIGIN = re.compile(r"http://(?:127\.0\.0\.1|\[::1\]|localhost)(?::([1-9][0-9]{0,4}))?(?=/)")

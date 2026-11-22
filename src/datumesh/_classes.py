@@ -111,7 +111,7 @@ def _keys_canonical(keys: Dict[str, Any], path: str) -> None:
         if t == "string":
             if "key_normalisation" not in decl:
                 fail("E_CLASS_MEMBER", "a string key declares its key_normalisation (none is written 'none')", p)
-            if decl["key_normalisation"] not in lx.KEY_NORMALISATIONS:
+            if decl["key_normalisation"] not in lx.CLASS_KEY_RULES:  # label_fold is a label's, never a key's (16.1)
                 fail("E_CLASS_MEMBER", "key_normalisation is a rule of 16.4", f"{p}.key_normalisation")
         elif "key_normalisation" in decl:
             fail("E_CLASS_MEMBER", "only a string key has a key_normalisation", f"{p}.key_normalisation")

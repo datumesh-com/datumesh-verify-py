@@ -3,11 +3,13 @@ list. A value that is not canonical is rejected, never repaired."""
 
 from __future__ import annotations
 
+import re
 from typing import Callable, Dict
 
 from . import _lexical as lx
+from ._casefold15 import CASEFOLD
 from ._errors import fail
-from ._unicode import is_space_or_format
+from ._unicode import is_space_or_format, nfc
 
 _ARABIC_BAD = frozenset(
     list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] + list(range(0x06D6, 0x06DD))
@@ -46,7 +48,32 @@ def _greek_unaccented(text: str) -> bool:
     return not any(0x0300 <= cp <= 0x036F for cp in _decompose(text))
 
 
+#: The White_Space characters of Unicode 15.1 that a label's fold collapses (16.4 label_fold), with the ASCII ones.
+_WHITE_RUN = re.compile("[\t\n\x0b\x0c\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+")
+
+
+def _casefold(text: str) -> str:
+    """Full case folding under Unicode 15.1 (the table of :mod:`._casefold15`), not the runtime's casefold."""
+    out = []
+    for ch in text:
+        folded = CASEFOLD.get(ord(ch))
+        out.append(ch if folded is None else "".join(chr(c) for c in folded))
+    return "".join(out)
+
+
+def fold_label(text: str) -> str:
+    """The folding of a label (16.4, K8): Unicode default case folding, then NFC, each run of White_Space one U+0020,
+    and no leading or trailing U+0020. A request's label is folded by the mesh (16.7); a stored one is canonical when
+    it equals its own folding. Not for keys, which are refused and never repaired."""
+    return _WHITE_RUN.sub(" ", nfc(_casefold(text))).strip(" ")
+
+
+def _label_fold(text: str) -> bool:
+    return fold_label(text) == text
+
+
 _RULES: Dict[str, Callable[[str], bool]] = {
+    "label_fold": _label_fold,
     "upper_ascii": _upper_ascii,
     "nfc_strict": _nfc_strict,
     "arabic_skeleton": _arabic_skeleton,

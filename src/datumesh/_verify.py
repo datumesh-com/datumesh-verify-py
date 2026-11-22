@@ -190,7 +190,7 @@ def _recompute(r: Dict[str, Any], recompute: Mapping[str, Any], sources: Tuple[_
         fail("E_VALID_MISMATCH", "valid must echo exactly the declared valid-time arguments", "$.valid")
     # 7.4 return type: returns, or its type member when it is an object
     declared = _model.return_type(desc["signature"])
-    if r["type"] != declared:
+    if "withdrawn" not in r and r["type"] != declared:  # a withdrawal states no type (spec-0.7.0, 8.1)
         fail("E_RETURN_TYPE", f"the function returns {declared}", "$.type")
     # 7.5 inputs: receipt hashes and (spec-0.4.0) slice entries, each in its place
     supplied = recompute.get("inputs") or {}
@@ -235,6 +235,9 @@ def _recompute(r: Dict[str, Any], recompute: Mapping[str, Any], sources: Tuple[_
     # the latest tx of every input receipt, members included; none (only empty slices, or no inputs): no rule
     if latest_tx is not None and r["tx"] != latest_tx:
         fail("E_TIME_ORDER", f"a computed cell's tx is the latest input tx ({latest_tx})", "$.tx")
+    # a withdrawal (spec-0.7.0, 8.1) states no value to compare: the cell has none from its asof on
+    if "withdrawn" in r:
+        return "recomputed"
     # 7.6 value; without one, evaluation is unavailable (not a failure)
     if "value" not in recompute:
         return "unavailable"
@@ -347,8 +350,8 @@ def verify(receipt: Any, keys: Any, recompute: Optional[Mapping[str, Any]] = Non
                           "evaluated (no value supplied)")
         checked = False
         if blob is not None:
-            if r["type"] != "blob":
-                fail("E_SCHEMA", f"content was supplied for a {r['type']} value, not a blob", "$.type")
+            if "withdrawn" in r or r["type"] != "blob":
+                fail("E_SCHEMA", "content was supplied for a value that is not a blob", "$.type")
             check_blob_content(r, bytes(blob))
             detail += "; blob content matches"
             checked = True

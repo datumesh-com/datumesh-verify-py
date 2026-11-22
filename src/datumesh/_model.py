@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import _lexical as lx
 from . import _units
-from ._errors import fail
+from ._errors import DatumeshError, fail
 from ._json import sort_key
 
 SLICE = "*"
@@ -19,6 +19,8 @@ PROTO = "datumesh/1"
 
 RECEIPT_MEMBERS = ("asof", "cell", "computed_by", "inputs", "issued", "licence", "proto", "publisher",
                    "sig", "summary", "tx", "type", "valid", "value")
+#: spec-0.7.0 (8.1, R1): a withdrawal, the null version, has ``withdrawn`` in place of ``type`` and ``value``.
+WITHDRAWAL_MEMBERS = tuple(m for m in RECEIPT_MEMBERS if m not in ("type", "value")) + ("withdrawn",)
 #: spec-0.6.0 (8.1): the receipt member a stored receipt may have, and only with empty inputs.
 RECEIPT_OPTIONAL = ("source",)
 
@@ -129,14 +131,37 @@ def _signature_structure(v: Any, path: str) -> None:
 ARG_OPTIONAL_SINCE_0_5_0 = ("classes", "default", "key_normalisation")
 
 
+def _literal_default(decl: Dict[str, Any], path: str) -> None:
+    """A literal default (7, spec-0.7.0 K13): a lexical value of the argument's type, written as a JSON string (a
+    boolean's is "true" or "false"). Not a value of its type is E_SCHEMA; a type that is not one of TYPES is checked
+    by canonical form (E_CANON_TYPE), and a blob's literal is not checked here."""
+    value, t = decl["default"], decl["type"]
+    if t == "boolean":
+        ok = value in ("true", "false")
+    elif t in lx.TYPES and t != "blob":
+        try:
+            lx.check_typed_value(t, value, None, None)
+            ok = True
+        except DatumeshError:
+            ok = False
+    else:
+        ok = True
+    if not ok:
+        fail("E_SCHEMA", f"{value!r} is not a valid {t} (7)", _child(path, "default"))
+
+
 def _declaration_structure_0_5_0(decl: Dict[str, Any], path: str) -> None:
     """The shapes of spec-0.5.0's declaration members (7): ``classes`` an array of strings; ``default`` the string
-    ``"asof"``; ``key_normalisation`` a rule of 16.4 other than ``none`` (absent means ``none``, so ``"none"`` is
-    E_SCHEMA). Their types and places are checked as canonical form, after the structure of the whole."""
+    ``"asof"`` or (spec-0.7.0, K13) a literal default, a lexical value of the type as a JSON string; ``key_normalisation``
+    a rule of 16.4 other than ``none`` (absent means ``none``, so ``"none"`` is E_SCHEMA). Their types and places are
+    checked as canonical form, after the structure of the whole."""
     if "classes" in decl:
         _string_array_structure(decl["classes"], _child(path, "classes"))
-    if "default" in decl and decl["default"] != "asof":
-        fail("E_SCHEMA", 'default is "asof", the only default', _child(path, "default"))
+    if "default" in decl:
+        if not isinstance(decl["default"], str):
+            fail("E_SCHEMA", 'a default is a lexical value as a JSON string, or "asof"', _child(path, "default"))
+        if decl["default"] != "asof":
+            _literal_default(decl, path)
     if "key_normalisation" in decl:
         rule = decl["key_normalisation"]
         if not isinstance(rule, str) or rule not in lx.KEY_RULES:
@@ -210,7 +235,7 @@ def _signature_canonical(v: Dict[str, Any], path: str) -> None:
             if t != "string":
                 fail("E_CANON_TYPE", "classes is for a string argument, which holds an object key", p)
             _classes_canonical(decl["classes"], _child(p, "classes"))
-        if "default" in decl and (t not in ("date", "instant") or not decl["valid"]):
+        if decl.get("default") == "asof" and (t not in ("date", "instant") or not decl["valid"]):
             fail("E_CANON_TYPE", 'default "asof" is for a valid-time date or instant argument', _child(p, "default"))
         if "key_normalisation" in decl and (t != "string" or "classes" in decl):
             fail("E_CANON_TYPE", "key_normalisation is for a string argument without classes",
@@ -381,8 +406,10 @@ def function_canonical(v: Dict[str, Any], path: str = "$") -> None:
 
 
 def receipt_structure(v: Any, path: str = "$") -> None:
-    """SPEC 10.1 step 2 (``source`` since spec-0.6.0: only with empty inputs, its shape checked here)."""
-    require_object(v, path, RECEIPT_MEMBERS, RECEIPT_OPTIONAL)
+    """SPEC 10.1 step 2 (``source`` since spec-0.6.0: only with empty inputs, its shape checked here). A receipt has
+    ``type`` and ``value``, or since spec-0.7.0 ``withdrawn`` in their place (8.1): a withdrawal has no inputs."""
+    withdrawal = isinstance(v, dict) and "withdrawn" in v
+    require_object(v, path, WITHDRAWAL_MEMBERS if withdrawal else RECEIPT_MEMBERS, RECEIPT_OPTIONAL)
     for name in _sorted(v):  # JCS order
         p = _child(path, name)
         item = v[name]
@@ -392,9 +419,15 @@ def receipt_structure(v: Any, path: str = "$") -> None:
             _args_structure(item, p)
         elif name == "inputs":
             _string_array_structure(item, p)
+            if withdrawal and item:
+                fail("E_SCHEMA", "a withdrawal is a stored cell's: inputs is empty", p)
         elif name == "value":
             if not isinstance(item, (str, bool)):
                 fail("E_SCHEMA", "value must be a string or a boolean", p)
+        elif name == "withdrawn":
+            require_string(item, p, "withdrawn")
+            if item == "":
+                fail("E_SCHEMA", "withdrawn is a non-empty string: the reason", p)
         elif name == "source":
             if v["inputs"]:
                 fail("E_SCHEMA", "source is a member only of a receipt with no inputs (a stored receipt)", p)
@@ -450,10 +483,14 @@ def receipt_canonical(v: Dict[str, Any], path: str = "$") -> None:
     if v["summary"] == "":
         fail("E_CANON_STRING", "summary must not be empty", c(path, "summary"))
     lx.check_instant(v["tx"], c(path, "tx"))
-    if v["type"] not in lx.TYPES:
-        fail("E_CANON_TYPE", f"unknown type {v['type']!r}", c(path, "type"))
+    if "withdrawn" not in v:
+        if v["type"] not in lx.TYPES:
+            fail("E_CANON_TYPE", f"unknown type {v['type']!r}", c(path, "type"))
     _args_canonical(v["valid"], c(path, "valid"))
-    lx.check_typed_value(v["type"], v["value"], c(path, "type"), c(path, "value"))
+    if "withdrawn" in v:  # spec-0.7.0 (8.1): the reason follows the string rules, with the summary limit
+        lx.check_text(v["withdrawn"], c(path, "withdrawn"), lx.LIMIT_SUMMARY)
+    else:
+        lx.check_typed_value(v["type"], v["value"], c(path, "type"), c(path, "value"))
 
 
 def receipt_consistency(v: Dict[str, Any], path: str = "$") -> None:

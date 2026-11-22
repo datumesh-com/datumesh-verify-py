@@ -20,6 +20,15 @@ error envelope (:attr:`EnvelopeResult.cycle`), and describe answers of functions
 Since spec-0.6.1: namespaces whose segments after the host may be DNS names (2.3, :func:`check_function_name`
 and the cell URI parser accept them), and an optional ``publisher`` in a describe answer of a class or a function
 (:func:`check_describe`). Both are additive; no function was removed or changed in meaning.
+
+Since spec-0.7.0 (the withdrawal round and the classes round, draft until released): a withdrawal is the null version:
+a receipt may carry ``withdrawn`` in place of ``type`` and ``value``, and a ``not_covered`` envelope may carry it as its
+``receipt``, with ``trust`` and ``reason`` (:attr:`EnvelopeResult.reason`); a label's answer is ``reason`` alone. A
+whatif request may replace a slice's whole member set (``{"slice", "members"}``, :class:`Scenario` echoes it). A
+describe answer of an object may carry ``extensions`` and ``resolved``; a class or function answer ``facets``; a
+catalogue answers kind ``catalog``; :func:`check_find_result` checks one result of ``find``. A key normalisation
+``label_fold`` (a label's, 16.4) and a literal default of a function argument (7) are accepted. Every change is additive,
+except that a ``resolved`` resolution may be of kind ``chain``.
 """
 
 from __future__ import annotations
@@ -30,7 +39,7 @@ from typing import Any, Dict, Optional
 from . import _classes, _lexical, _model, _units
 from ._classes import ClassDefinition, class_hash, define_class
 from ._define import FunctionDefinition, check_define
-from ._describe import DescribeResult, check_describe
+from ._describe import DescribeResult, check_describe, check_find_result
 from ._envelope import (RESOLUTION_KINDS, TRUST, BatchResult, EnvelopeResult, MemberResult, Scenario, check_batch,
                         check_envelope)
 from ._errors import ERROR_CODES, FAULT_CODES, FOREIGN_DETAILS, SUCCESS_CODES, DatumeshError, fail
@@ -44,9 +53,9 @@ from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.6.2"
+__version__ = "0.7.0"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.6.2"
+SPEC_VERSION = "spec-0.7.0"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.
@@ -72,6 +81,7 @@ __all__ = [
     "Scenario",
     "check_define",
     "check_describe",
+    "check_find_result",
     "check_key_normalisation",
     "class_hash",
     "define_class",

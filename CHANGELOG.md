@@ -1,3 +1,23 @@
+## 0.7.0 (spec-0.7.0, draft)
+
+Conforms to the Datumesh specification revision `spec-0.7.0` (draft; spec commit `99f2493` of `datumesh-spec-cr` 8ca67ea): the vectors of the revision (2134 in all; 1342 run by verifier libraries, the 792 formula-dialect vectors skipped, `call` included). Additions only for verifier libraries: no existing receipt, descriptor, unit or hash changes. The breaking change of the revision (an inherited method reads the cell of the class that defines it, 16.3, D115) concerns formula evaluation, which this library does not perform.
+
+Added:
+
+- Withdrawal, the null version (SPEC 3.6, 8.1, 5.5, D123): a receipt may carry `withdrawn` (a non-empty reason under the string rules, at most 1024 bytes) in place of `type` and `value`, with `inputs` empty. It is signed, hashed and verified like any stored receipt.
+- A `not_covered` envelope may carry the withdrawal as `receipt`, with `trust` and `reason` (new `EnvelopeResult.reason`). A label whose lookup cell is withdrawn is `not_covered` with `reason` alone (16.7). A withdrawn cell is not a member of a slice page.
+- Slice members in whatif requests (SPEC 5.9, R3): `{"slice", "members"}` replaces a slice's whole member set; `members` excludes `add` and `remove`, may be empty, and the scenario echoes it in that form.
+- `check_find_result(result) -> DescribeResult` (SPEC 9.6, 16.8, C2): one result of `find`, with `publisher`, `source` and `facets` checked as a describe answer checks them.
+- describe (SPEC 16.8): an object answer may carry `extensions` (K9) and `resolved` (K8, for `N[label]`); a class or function answer may carry `facets` (C2, D121); the kind `catalog` (C7, D122).
+- The key normalisation `label_fold` (SPEC 16.4, K8), the rule of a label: allowed on a function's string argument, refused on a class key. Folding uses Unicode 15.1 full case folding, committed as `datumesh/_casefold15.py`, so the result does not depend on the Python runtime's Unicode version.
+- A literal default of a function argument (SPEC 7, K13): `"default"` may be a lexical value of the argument's type, written as a JSON string, as well as `"asof"`. It is part of the descriptor and so of its hash.
+- The `chain` resolution kind (SPEC 5.5, 16.7, K10), valid in `resolved` with `asof`; `RESOLUTION_KINDS` now lists it.
+
+Changed:
+
+- `__version__` (`0.7.0`), `SPEC_VERSION` (`spec-0.7.0`).
+- A `bad_request` may carry `E_SLICE_MEMBER` (SPEC 5.9), whether or not its request had overrides.
+
 ## 0.6.2 (unreleased)
 
 Conforms to the Datumesh specification revision `spec-0.6.2` (spec commit `39d6849`, tag `spec-0.6.2` to be put on it): the vectors of the revision (1870 in all; 1148 run by verifier libraries, the 722 formula-dialect vectors skipped, `call` included). Additions only: no existing receipt, vector or hash changes, every receipt signed before this revision verifies unchanged, and every `spec-0.6.1` vector passes as before.
