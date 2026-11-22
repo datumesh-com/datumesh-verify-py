@@ -1983,7 +1983,7 @@ class DefineFunctionTest(unittest.TestCase):
 class VectorsThroughTheApiTest(unittest.TestCase):
     def test_counts(self) -> None:
         # every vector of the five new kinds is in a test above; the totals of the library's kinds, spec-0.6.1 included
-        for kind, n in (("class", 50), ("normalisation", 24), ("key", 17), ("describe", 65), ("define", 35)):  # describe: 24 + 22 of spec-0.6.0 + 19 of spec-0.6.1
+        for kind, n in (("class", 52), ("normalisation", 41), ("key", 17), ("describe", 143), ("define", 35)):  # describe: 24 + 22 of spec-0.6.0 + 19 of spec-0.6.1 + 78 of the classes round and the 0.7 round (8ca67ea); class + 2, normalisation + 17
             self.assertEqual(len(vectors_of(kind)), n, kind)
 
     def test_loopback_mesh_vectors(self) -> None:
@@ -2008,8 +2008,8 @@ class VectorsThroughTheApiTest(unittest.TestCase):
 
 class ApiSurfaceTest(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.6.2")  # spec-0.6.2 bumped it (0.6.1 before)
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.2")
+        self.assertEqual(datumesh.__version__, "0.7.0")  # spec-0.6.2 bumped it (0.6.1 before)
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.0")
 
     def test_public_names(self) -> None:
         names = ("DescribeResult", "FunctionDefinition", "ClassDefinition", "KEY_NORMALISATIONS", "RESOLUTION_KINDS",

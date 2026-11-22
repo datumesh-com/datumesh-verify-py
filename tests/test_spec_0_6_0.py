@@ -83,8 +83,9 @@ def edit(obj: Any, path: Any, value: Any = DROP) -> Any:
 class NewVectorsTest(unittest.TestCase):
     def test_counts_of_new_vectors(self) -> None:
         counts = collections.Counter(v["kind"] for v in new_vectors())
-        # spec-0.6.0 (640898c): 90 new vectors; 941d9b5 adds five envelope vectors: 95 new; spec-0.6.1 adds 142; spec-0.6.2 adds 159: 1870 in all
-        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 1870)
+        # spec-0.6.0 (640898c): 90 new vectors; 941d9b5 adds five envelope vectors: 95 new; spec-0.6.1 adds 142; spec-0.6.2 adds 159: 1870 in all;
+        # the classes round and 0.7 round (datumesh-spec-cr 8ca67ea) make 2134
+        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 2134)
         self.assertEqual(counts["receipt"], 16, counts)  # 2 valid, 14 invalid
         self.assertEqual(counts["envelope"], 41, counts)  # 36, and 5 more in 941d9b5
         self.assertEqual(counts["describe"], 22, counts)
@@ -147,11 +148,11 @@ class NewVectorsTest(unittest.TestCase):
 
 class SurfaceTest(unittest.TestCase):
     def test_versions(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.6.2")
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.6.2")
+        self.assertEqual(datumesh.__version__, "0.7.0")
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.0")
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertRegex(text, r'(?m)^version = "0\.6\.2"$')
-        self.assertIn("spec-0.6.2", text)
+        self.assertRegex(text, r'(?m)^version = "0\.7\.0"$')
+        self.assertIn("spec-0.7.0", text)
 
     def test_trust_has_relayed_fifth(self) -> None:
         self.assertEqual(datumesh.TRUST, ("primary", "verified", "unverified", "computed", "relayed"))
