@@ -93,6 +93,7 @@ OUTPUTS = {
     "normalisation": [],
     "key": ["decoded", "object", "object_id", "class_hash"],  # object and object_id when the vector has a class_hash (6d5633e); class_hash echoed, as the reference's output form has it
     "describe": [],
+    "find-result": [],  # the classes round (C2): no output
     "define": ["canonical", "sha256"],
 }
 

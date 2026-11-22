@@ -131,11 +131,13 @@ class NotCoveredWithdrawalTest(unittest.TestCase):
         res = nc(NCBODY)
         self.assertEqual((res.ok, res.code, res.outcome, res.trust, res.receipt_hash),
                          (True, "OK", "not_covered", "primary", NC["receipt_hash"]))
+        self.assertEqual(res.reason, NCBODY["reason"])  # the withdrawal's `withdrawn` text
 
     def test_relayed_withdrawal(self) -> None:
         v = vector("envelope/not-covered-withdrawn-relayed")
         res = nc(json.loads(v["input"]), v["request"], env_keys(v["keys"]))
         self.assertEqual((res.ok, res.trust), (True, "relayed"))
+        self.assertEqual(res.reason, json.loads(v["input"])["reason"])
 
     def test_receipt_trust_reason_together(self) -> None:
         for drop in ("trust", "reason"):
@@ -206,6 +208,7 @@ class NotCoveredWithdrawalTest(unittest.TestCase):
         self.assertEqual(nc(dict(body, error="E_NAME_UNBOUND"), v["request"], keys).code, "E_ENVELOPE")
         res = nc(body, v["request"], keys)
         self.assertEqual((res.trust, res.receipt_hash), (None, None))
+        self.assertEqual(res.reason, body["reason"])
 
     def test_reason_with_other_outcomes_is_refused(self) -> None:
         ok = vector("envelope/ok-primary")

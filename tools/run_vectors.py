@@ -219,6 +219,10 @@ def run_vector(v: Dict[str, Any]) -> Dict[str, Any]:
             res = datumesh.check_describe(v["input"], v.get("classes") or {}, v.get("functions"))
             if not res.ok:
                 out["error"] = res.code
+        elif kind == "find-result":  # the classes round (C2, 16.8): no output; E_DESCRIBE for a failure
+            res = datumesh.check_find_result(v["input"])
+            if not res.ok:
+                out["error"] = res.code
         elif kind == "define":  # spec-0.5.0 (2.5): the function hash of a valid descriptor
             res = datumesh.check_define(v["name"], v["input"])
             out.update(canonical=res.canonical.decode("utf-8"), sha256=res.fn_hash)
