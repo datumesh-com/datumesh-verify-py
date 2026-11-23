@@ -337,7 +337,9 @@ def verify(receipt: Any, keys: Any, recompute: Optional[Mapping[str, Any]] = Non
         r, h = _signed(receipt, sources)
         level, detail = "signed", "signature-valid"
         code, path = "OK", None
-        if recompute is not None:
+        # A withdrawal has no inputs: it verifies as a stored receipt, at level signed, and step 7 never runs
+        # for it, whatever recomputation data is given (spec-0.7.0, 10.1, D123).
+        if recompute is not None and "withdrawn" not in r:
             outcome = _recompute(r, recompute, sources)
             if outcome == "recomputed":
                 level, detail = "recomputed", "fully verified by recomputation"
