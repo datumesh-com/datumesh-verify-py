@@ -31,7 +31,8 @@ OUTCOMES: Dict[str, Tuple[range, Tuple[str, ...], Tuple[str, ...]]] = {
     "stale": (range(200, 201), ("receipt", "trust", "age_seconds"),
               ("superseded_by", "reason", "fn_hash") + SHORT_CALL_MEMBERS),
     # since spec-0.7.0: a withdrawal (8.1) as receipt, with trust and reason; a label's answer (16.7) as reason alone
-    "not_covered": (range(404, 405), (), ("fault", "error", "fn_hash", "receipt", "reason", "trust")
+    # since spec-0.7.1 (5.5): with E_LISTED_ELSEWHERE, mesh and name, both required
+    "not_covered": (range(404, 405), (), ("fault", "error", "fn_hash", "mesh", "name", "receipt", "reason", "trust")
                     + SHORT_CALL_MEMBERS),
     "unlicensed": (range(403, 404), (), ("fn_hash",) + SHORT_CALL_MEMBERS),
     "payment_required": (range(402, 403), ("quote",), ("fn_hash",) + SHORT_CALL_MEMBERS),
@@ -65,16 +66,21 @@ BAD_REQUEST_CODES = frozenset((
 #: and E_DESCRIBE (client codes), the request codes E_JOB_UNKNOWN (spec-0.4.1), E_SLICE_AT_CELL and E_NAME_UNBOUND
 #: (spec-0.4.2), E_UNROOTED_INPUT, E_NAMESPACE_SUSPENDED and E_SHORT_ID_AMBIGUOUS (spec-0.5.0), the key codes
 #: E_KEY_NORMALISATION and E_KEY_ENCODING (spec-0.5.0: a bad_request's codes, in a call), and the eight class codes
-#: (spec-0.5.0: define's codes, never a read's answer).
+#: (spec-0.5.0: define's codes, never a read's answer), E_LISTED_ELSEWHERE (spec-0.7.1: a not_covered's code) and
+#: E_KEY_NOT_HELD (spec-0.7.1: the body of a convenience route, no envelope's). E_FILES_DOC may be carried (5.5).
 ERROR_OUTCOME_CODES = frozenset(c for c in ERROR_CODES
                                 if c not in ("E_ENVELOPE", "E_DESCRIBE", "E_JOB_UNKNOWN", "E_SLICE_AT_CELL",
                                              "E_NAME_UNBOUND", "E_UNROOTED_INPUT", "E_NAMESPACE_SUSPENDED",
                                              "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING",
-                                             "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION")
+                                             "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION",
+                                             "E_LISTED_ELSEWHERE", "E_KEY_NOT_HELD")
                                 and not c.startswith("E_CLASS_"))
-#: The codes a not_covered envelope may carry as ``error`` (5.5): E_NAME_UNBOUND, and since spec-0.5.0 the
-#: E_NAMESPACE_SUSPENDED of a refused cross-mesh import (9.9).
-NOT_COVERED_CODES = frozenset(("E_NAME_UNBOUND", "E_NAMESPACE_SUSPENDED"))
+#: The codes a not_covered envelope may carry as ``error`` (5.5): E_NAME_UNBOUND, since spec-0.5.0 the
+#: E_NAMESPACE_SUSPENDED of a refused cross-mesh import (9.9), and since spec-0.7.1 E_LISTED_ELSEWHERE, with ``mesh``
+#: and ``name`` (both required; no other envelope carries them).
+NOT_COVERED_CODES = frozenset(("E_NAME_UNBOUND", "E_NAMESPACE_SUSPENDED", "E_LISTED_ELSEWHERE"))
+#: spec-0.7.1 (S1, 5.5): the code of a listed name, and the members that carry it with the name (its mesh and name).
+LISTED_ELSEWHERE = "E_LISTED_ELSEWHERE"
 #: The outcomes that refuse a whole batch (SPEC 5.7).
 REFUSALS = ("unlicensed", "payment_required", "rate_limited", "bad_request", "error")
 _INTEGER = re.compile(r"0|[1-9][0-9]*")
@@ -173,6 +179,10 @@ class EnvelopeResult:
     #: spec-0.7.0: the ``reason`` a withdrawal's not_covered gives (its ``withdrawn`` text), or a label's, or a
     #: superseded receipt's; else None.
     reason: Optional[str] = None
+    #: spec-0.7.1 (5.5): with E_LISTED_ELSEWHERE, the ``mesh`` (the origin of the name's host) and ``name`` (the
+    #: listed full function name) of a not_covered envelope; else None.
+    mesh: Optional[str] = None
+    name: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -395,6 +405,20 @@ def _cycle(v: Any, path: str) -> None:
         _bad("cycle.fixes are distinct, in the order asof, lag, step, solver", f"{path}.fixes")
 
 
+def _listed_name(name: Any, mesh: Any, path: str) -> None:
+    """spec-0.7.1 (S1, 5.5): ``name`` is a full function name (2.3) and ``mesh`` the origin of its host, or a loopback
+    origin of an unrooted host (9.6)."""
+    try:
+        if not isinstance(name, str):
+            raise DatumeshError("E_CANON_NAME", "not a string")
+        lx.check_function_name(name, None)
+    except DatumeshError:
+        _bad("name is a full function name (2.3)", f"{path}.name")
+    if not lx.listed_mesh_ok(mesh, name):
+        _bad("mesh is the origin of the listed name's host, https://<host> (a loopback origin for an unrooted host)",
+             f"{path}.mesh")
+
+
 def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, member: bool = False,
              mesh: Optional[str] = None, solve: bool = False) -> Dict[str, Any]:
     """Step 2: the members against the table and rules of SPEC 5.5 (and 5.6 at the slice endpoint, where
@@ -440,6 +464,11 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         _bad("detail is present exactly when error is E_FOREIGN_UNAVAILABLE", f"{path}.detail")
     if "cycle" in env and env.get("error") != "E_EVAL_UNAVAILABLE":  # spec-0.6.0 (15.12)
         _bad("cycle is present only with E_EVAL_UNAVAILABLE", f"{path}.cycle")
+    # spec-0.7.1 (S1, 5.5): mesh and name are present exactly with E_LISTED_ELSEWHERE, and then both
+    if (env.get("error") == LISTED_ELSEWHERE) != ("mesh" in env) or ("mesh" in env) != ("name" in env):
+        _bad("mesh and name are present exactly with E_LISTED_ELSEWHERE, and then both", f"{path}.mesh")
+    if "name" in env:
+        _listed_name(env["name"], env["mesh"], path)
     for name in sorted(env):  # JCS order (all names are ASCII)
         v, p = env[name], f"{path}.{name}"
         if name in ("age_seconds", "retry_after_seconds", "estimate_seconds"):
@@ -459,6 +488,8 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
                 allowed_codes = ERROR_OUTCOME_CODES
             if not isinstance(v, str) or v not in allowed_codes:
                 _bad(f"{outcome} does not carry error {v!r} (SPEC 5.5)", p)
+        elif name in ("mesh", "name"):  # spec-0.7.1: checked above, with the name
+            pass
         elif name == "fn_hash":
             if not isinstance(v, str) or not _HEX64.fullmatch(v):
                 _bad("fn_hash is 64 lowercase hex digits", p)
@@ -875,7 +906,7 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
     return EnvelopeResult(True, "OK", outcome, trust, h, detail, None, fault, None, None, None, env.get("fn_hash"),
                           error, members, env.get("next"), env.get("detail"),
                           resolved=env.get("resolved"), shadows=env.get("shadows"), cycle=env.get("cycle"),
-                          reason=env.get("reason"))
+                          reason=env.get("reason"), mesh=env.get("mesh"), name=env.get("name"))
 
 
 def _check_page(env: Dict[str, Any], tree: Any, sources: Tuple[_Source, ...], req: _Request,

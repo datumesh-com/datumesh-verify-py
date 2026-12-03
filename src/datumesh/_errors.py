@@ -13,6 +13,10 @@ from typing import NoReturn, Optional
 #: ``E_SLICE_AT_CELL`` and ``E_NAME_UNBOUND`` are a mesh's answers about a request, in an envelope (5.5),
 #: ``E_MESH_DOC`` a result of cross-mesh resolution (9.6), and ``E_FOREIGN_UNAVAILABLE`` a mesh's or resolver's
 #: answer, in an ``error`` envelope with HTTP 502, that a foreign mesh could not be reached (5.5).
+#: spec-0.7.1: ``E_LISTED_ELSEWHERE`` (a mesh's not_covered answer for a name it lists from another mesh, 5.5),
+#: ``E_FILES_DOC`` (a host of plain files' document, index file or catalogue that fails, 9.10: a resolution code,
+#: never a verification result) and ``E_KEY_NOT_HELD`` (the body of a convenience route's 404, carried by no
+#: protocol envelope, 5.6).
 ERROR_CODES: tuple[str, ...] = (
     "E_PARSE_JSON",
     "E_PARSE_DUPLICATE_KEY",
@@ -79,6 +83,9 @@ ERROR_CODES: tuple[str, ...] = (
     "E_DESCRIBE",
     "E_WHATIF_UNSUPPORTED",
     "E_WHATIF_NO_SOLUTION",
+    "E_LISTED_ELSEWHERE",
+    "E_FILES_DOC",
+    "E_KEY_NOT_HELD",
 )
 
 

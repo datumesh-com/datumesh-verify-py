@@ -310,6 +310,24 @@ def is_unrooted_host(host: str) -> bool:
     return "." in host and host.rsplit(".", 1)[-1] == "invalid"
 
 
+_LOOPBACK_BARE = re.compile(r"http://(?:127\.0\.0\.1|\[::1\]|localhost)(?::([1-9][0-9]{0,4}))?")
+
+
+def listed_mesh_ok(mesh: Any, name: Any) -> bool:
+    """spec-0.7.1 (S1, S2, 5.5, 16.8): the ``mesh`` of a listed name is exactly ``https://<host>``, the origin of the
+    name's host (its first segment), or, for an unrooted host (2.5, its last label ``invalid``), a loopback origin
+    as 9.6 defines it: ``http://``, 127.0.0.1, [::1] or localhost, an optional port (1 to 65535, no leading zero),
+    and no path. Never raises."""
+    if not isinstance(mesh, str) or not isinstance(name, str):
+        return False
+    host = name.split("/", 1)[0]
+    if mesh == f"https://{host}":
+        return True
+    m = _LOOPBACK_BARE.fullmatch(mesh)
+    return (m is not None and is_unrooted_host(host)
+            and not (m.group(1) is not None and int(m.group(1)) > 65535))
+
+
 def loopback_origin(url: str) -> Optional[str]:
     """SPEC 9.6 (spec-0.5.0): the origin of a loopback URL, ``http://`` then exactly ``127.0.0.1``, ``[::1]`` or
     ``localhost`` (lowercase), then optionally a port (1 to 65535, no leading zero), and then the ``/`` that
