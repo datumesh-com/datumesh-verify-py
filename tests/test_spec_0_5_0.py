@@ -1987,7 +1987,7 @@ class DefineFunctionTest(unittest.TestCase):
 class VectorsThroughTheApiTest(unittest.TestCase):
     def test_counts(self) -> None:
         # every vector of the five new kinds is in a test above; the totals of the library's kinds, spec-0.6.1 included
-        for kind, n in (("class", 52), ("normalisation", 41), ("key", 17), ("describe", 143), ("define", 35)):  # describe: 24 + 22 of spec-0.6.0 + 19 of spec-0.6.1 + 78 of the classes round and the 0.7 round (8ca67ea); class + 2, normalisation + 17
+        for kind, n in (("class", 52), ("normalisation", 41), ("key", 17), ("describe", 156), ("define", 35)):  # describe: 24 + 22 of spec-0.6.0 + 19 of spec-0.6.1 + 78 of the classes round and the 0.7 round (8ca67ea) + 13 of spec-0.7.1 (0edfd28); class + 2, normalisation + 17
             self.assertEqual(len(vectors_of(kind)), n, kind)
 
     def test_loopback_mesh_vectors(self) -> None:

@@ -10,7 +10,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 [ -f spec/vectors/receipt/stored-number.json ] || { echo "spec submodule missing: git submodule update --init" >&2; exit 1; }
-SPEC_COMMIT=8be69cc
+# spec-0.7.1: the branch spec-0.7.1 at 0edfd281585f4d4e134a88631543436263ef20ae, not yet released; replaced by the
+# tagged release commit at the spec release
+SPEC_COMMIT=0edfd281585f4d4e134a88631543436263ef20ae
 case "$(git -C spec rev-parse HEAD)" in
   "$SPEC_COMMIT"*) ;;
   *) echo "spec/ is not at spec-0.7.0 ($SPEC_COMMIT)" >&2; exit 1 ;;

@@ -421,7 +421,7 @@ class FindResultTest(unittest.TestCase):
     def test_every_vector(self) -> None:
         from util import vectors_of
         vs = vectors_of("find-result")
-        self.assertEqual(len(vs), 16)
+        self.assertEqual(len(vs), 22)  # spec-0.7.1 (0edfd28): 6 more (listed results, unknown members)
         for v in vs:
             with self.subTest(v["id"]):
                 res = datumesh.check_find_result(v["input"])  # type: ignore[attr-defined]

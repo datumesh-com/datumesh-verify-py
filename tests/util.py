@@ -31,10 +31,21 @@ def load_vectors() -> List[Dict[str, Any]]:
 #: 15): the runner skips them.
 FORMULA_KINDS = ("formula", "formula-eval", "excel", "decimal", "call")  # call: spec-0.4.2
 
+#: spec-0.7.1 (SPEC 11, 9.10; CONTRACT-spec-0.7.1 S7, F2.6): the kinds of a host of plain files are checked by the
+#: reference checker tools/files.py, not by verifier libraries: a verifier verifies given receipts and resolves no
+#: names (every receipt in these vectors is still verified by this library: test_spec_0_7_1.NewVectorReceiptsTest).
+FILES_KINDS = ("files", "files-bindings", "files-versions", "files-members", "catalog", "asof-pick")
+#: spec-0.7.1 (S8, 5.6): the body of the reference mesh's convenience routes (E_KEY_NOT_HELD), checked by
+#: tools/files.py; carried by no protocol envelope, so not a verifier library's check.
+CONVENIENCE_KINDS = ("key-not-held",)
+#: Every kind the runner skips, each with its reason in the runner's SKIP_REASONS.
+SKIPPED_KINDS = FORMULA_KINDS + FILES_KINDS + CONVENIENCE_KINDS
+
 
 def verifier_vectors() -> List[Dict[str, Any]]:
-    """Every vector a verifier library runs: all but the formula evaluator kinds."""
-    return [v for v in load_vectors() if v["kind"] not in FORMULA_KINDS]
+    """Every vector a verifier library runs: all but the skipped kinds (formula evaluator, files host and
+    convenience-route kinds)."""
+    return [v for v in load_vectors() if v["kind"] not in SKIPPED_KINDS]
 
 
 def vectors_of(kind: str, valid: Any = None) -> List[Dict[str, Any]]:
@@ -137,9 +148,10 @@ def expected_output(v: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def runner_output(v: Dict[str, Any]) -> Dict[str, Any]:
-    """What the runner writes for a vector: the expected output, or for a formula evaluator kind the
-    skip line (the kind is not for verifier libraries)."""
-    if v["kind"] in FORMULA_KINDS:
+    """What the runner writes for a vector: the expected output, or for a skipped kind (formula evaluator kinds,
+    and since spec-0.7.1 the files host and convenience-route kinds) the skip line (the kind is not for verifier
+    libraries)."""
+    if v["kind"] in SKIPPED_KINDS:
         return {"id": v["id"], "error": None, "skipped": v["kind"]}
     return expected_output(v)
 

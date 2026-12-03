@@ -61,7 +61,7 @@ class EnvelopeVectorTest(unittest.TestCase):
                 else:
                     self.assertEqual((res.ok, res.code), (False, v["error"]))
                 n += 1
-        self.assertEqual(n, 264)  # spec-0.7.0 draft (8ca67ea): 41 more; spec-0.6.0: 36, and 5 more (941d9b5); spec-0.6.1: 9; spec-0.6.2: 5; spec-0.4.0: 3 with fault; spec-0.4.1: 29 pending and job; spec-0.4.2: 44; spec-0.4.3: 7; spec-0.5.0: 25
+        self.assertEqual(n, 287)  # spec-0.7.1 (0edfd28): 23 more; spec-0.7.0 draft (8ca67ea): 41 more; spec-0.6.0: 36, and 5 more (941d9b5); spec-0.6.1: 9; spec-0.6.2: 5; spec-0.4.0: 3 with fault; spec-0.4.1: 29 pending and job; spec-0.4.2: 44; spec-0.4.3: 7; spec-0.5.0: 25
 
     def test_valid_bodies_with_wrong_status(self) -> None:
         total = 0

@@ -8,8 +8,8 @@ import subprocess
 import sys
 import unittest
 
-from util import (FORMULA_KINDS, ROOT, blob_of, env_keys, expected_output, load_vectors, recompute_of, runner,
-                  runner_output, vectors_of, verifier_vectors)
+from util import (CONVENIENCE_KINDS, FILES_KINDS, FORMULA_KINDS, ROOT, SKIPPED_KINDS, blob_of, env_keys,
+                  expected_output, load_vectors, recompute_of, runner, runner_output, vectors_of, verifier_vectors)
 
 import datumesh
 
@@ -19,25 +19,30 @@ class ConformanceTest(unittest.TestCase):
         counts = collections.Counter(v["kind"] for v in load_vectors())
         # spec-0.5.0 (SPEC 14, c8896ad): 1474 vectors; 818 for verifier libraries, the rest (call included) for
         # implementations of the formula dialect. spec-0.4.3 had 1236 and 651; 7bed002 had 1426 and 778; 6d5633e 1466 and 818 (c8896ad adds 8 dialect vectors).
-        self.assertEqual(sum(counts.values()), 2139, counts)  # spec 6d0a5c5: 4 more than 8ca67ea (2 receipt, 2 formula-eval); spec-0.7.0 draft (8ca67ea): 264 more than spec-0.6.2 (classes round 190, 0.7 round 74); spec-0.6.0 (640898c) adds 90, 941d9b5 five more, 0.6.1 142, 0.6.2 159
-        self.assertEqual(len(verifier_vectors()), 1345, counts)  # 8ca67ea (spec-0.7.0 draft): 194 more for verifier libraries, 16 of them find-result; earlier: 84 new for verifier libraries (79 + 5), 11 call; 0.6.1: 122; 0.6.2: 124 (159, 35 for the formula dialect)
+        self.assertEqual(sum(counts.values()), 2300, counts)  # spec-0.7.1 (0edfd28, not yet released): 161 more (0.7.0 had 2139); spec 6d0a5c5: 4 more than 8ca67ea (2 receipt, 2 formula-eval); spec-0.7.0 draft (8ca67ea): 264 more than spec-0.6.2 (classes round 190, 0.7 round 74); spec-0.6.0 (640898c) adds 90, 941d9b5 five more, 0.6.1 142, 0.6.2 159
+        self.assertEqual(len(verifier_vectors()), 1388, counts)  # spec-0.7.1 (0edfd28): 43 more (envelope 23, describe 13, find-result 6, mesh 1); its 118 files-host and key-not-held vectors are skipped; 8ca67ea (spec-0.7.0 draft): 194 more for verifier libraries, 16 of them find-result; earlier: 84 new for verifier libraries (79 + 5), 11 call; 0.6.1: 122; 0.6.2: 124 (159, 35 for the formula dialect)
         self.assertEqual(counts["licence"], 92, counts)  # 3 invalid new in spec-0.5.0; spec-0.6.2: 39 (27 valid, 12 invalid)
         self.assertEqual(counts["entitlement"], 32, counts)  # 6 new in spec-0.5.0; spec-0.6.2: 15 (13 valid, 2 invalid)
         self.assertEqual(counts["keys"], 31, counts)  # 17 for declarations (spec-0.4.3)
-        self.assertEqual(counts["mesh"], 47, counts)  # 8 for loopback URLs, 1 for the describe endpoint
+        self.assertEqual(counts["mesh"], 48, counts)  # 8 for loopback URLs, 1 for the describe endpoint; spec-0.7.1: 1 (a files host only, E_MESH_DOC)
         self.assertEqual(counts["batch"], 11, counts)
         self.assertEqual(counts["call"], 104, counts)  # 11 new in spec-0.6.0 (digit-led words)
         self.assertEqual(sum(counts[k] for k in FORMULA_KINDS), 794, counts)  # 331 + 175 + 79 + 20 + 62; 0.6.1: 17 + 3 more; 0.6.2: 35 (21 formula, 14 formula-eval)
         self.assertEqual(counts["unit"], 44, counts)  # spec-0.6.2: 31 new
-        self.assertEqual(counts["envelope"], 264, counts)  # spec-0.6.2: 5; 25 new in spec-0.5.0, 36 in spec-0.6.0, 5 more in 941d9b5, 9 in 0.6.1
+        self.assertEqual(counts["envelope"], 287, counts)  # spec-0.7.1: 23 (7 valid); spec-0.6.2: 5; 25 new in spec-0.5.0, 36 in spec-0.6.0, 5 more in 941d9b5, 9 in 0.6.1
         self.assertEqual(counts["slice"], 18, counts)
         self.assertEqual(counts["function"], 108, counts)  # spec-0.5.0: key_normalisation, 4 for the library findings; 0.6.1: 4; 0.6.2: 19
         # spec-0.5.0: the new kinds, all run by verifier libraries
         self.assertEqual(counts["class"], 52, counts)  # 12 valid, 33 invalid; spec-0.6.1 adds 5 (2 valid, 3 invalid)
         self.assertEqual(counts["normalisation"], 41, counts)  # 9 valid, 15 invalid
         self.assertEqual(counts["key"], 17, counts)  # 7 valid, 10 invalid
-        self.assertEqual(counts["describe"], 143, counts)  # 6 valid, 18 invalid; spec-0.6.0 adds 22; spec-0.6.1 adds 19
-        self.assertEqual(counts["find-result"], 16, counts)  # the classes round (C2), checked like describe: E_DESCRIBE
+        self.assertEqual(counts["describe"], 156, counts)  # spec-0.7.1: 13 (4 valid); 6 valid, 18 invalid; spec-0.6.0 adds 22; spec-0.6.1 adds 19
+        self.assertEqual(counts["find-result"], 22, counts)  # the classes round (C2), checked like describe: E_DESCRIBE; spec-0.7.1: 6 (2 valid)
+        # spec-0.7.1: the files-host kinds (S7, 9.10) and key-not-held (S8, 5.6), skipped with a reason (util.SKIPPED_KINDS)
+        self.assertEqual({k: counts[k] for k in FILES_KINDS + CONVENIENCE_KINDS},
+                         {"files": 26, "files-bindings": 16, "files-versions": 16, "files-members": 10, "catalog": 16,
+                          "asof-pick": 20, "key-not-held": 14}, counts)
+        self.assertEqual(sum(counts[k] for k in SKIPPED_KINDS), 912, counts)  # 794 formula-evaluator + 118 of spec-0.7.1
         self.assertEqual(counts["define"], 35, counts)  # 3 valid, 4 invalid; spec-0.6.1 adds 28 (10 valid)
         # 30 slice-lineage receipt vectors (13 valid, 17 invalid); invalid/receipt-slice is from spec-0.1
         lineage = [v for v in vectors_of("receipt") if v["id"].startswith(("receipt/slice-", "invalid/receipt-slice-"))]
@@ -46,7 +51,8 @@ class ConformanceTest(unittest.TestCase):
         for v in load_vectors():
             self.assertIn(v["kind"], ("jcs", "scalar", "cell", "ref", "function", "uri", "keyid", "keys",
                                       "receipt", "unit", "envelope", "slice", "mesh", "batch", "licence",
-                                      "entitlement", "define", "class", "normalisation", "key", "describe", "find-result") + FORMULA_KINDS,
+                                      "entitlement", "define", "class", "normalisation", "key", "describe", "find-result")
+                          + SKIPPED_KINDS,
                           v["id"])
 
     def test_every_vector_in_process(self) -> None:
@@ -73,7 +79,7 @@ class ConformanceTest(unittest.TestCase):
         for v, line in zip(vectors, lines):
             got = json.loads(line)
             key = (v["kind"], "valid" if v["valid"] else "invalid")
-            if v["kind"] in FORMULA_KINDS:
+            if v["kind"] in SKIPPED_KINDS:
                 key = ("skipped " + v["kind"], key[1])
             if got == runner_output(v):
                 passed[key] += 1

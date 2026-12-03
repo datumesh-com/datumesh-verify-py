@@ -233,7 +233,7 @@ class MeshVectorsTest(unittest.TestCase):
                     self.assertEqual((res.ok, res.code, res.bindings, res.endpoints, res.keys),
                                      (False, v["error"], None, {}, None))
                 n += 1
-        self.assertEqual(n, 47)  # spec-0.4.2: versions; spec-0.4.3: keydoc-declarations; spec-0.5.0: 8 loopback, describe; 0.6.0: 5 whatif
+        self.assertEqual(n, 48)  # spec-0.7.1: 1 (mesh-files-host-only); spec-0.4.2: versions; spec-0.4.3: keydoc-declarations; spec-0.5.0: 8 loopback, describe; 0.6.0: 5 whatif
 
     def test_unknown_members_dropped(self) -> None:
         res = resolve_mesh(HOST, KEYS_OK, ok(dict(MESH_DOC, x_status=5, endpoints=dict(MESH_DOC["endpoints"], x=[1]))))
