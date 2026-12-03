@@ -1755,7 +1755,6 @@ class DescribeTest(unittest.TestCase):
         a = class_answer()
         method = next(iter(a["methods"]))
         table: List[Tuple[Any, ...]] = [
-            ("another member", dict(a, note="x"), "E_DESCRIBE"),
             ("no class", mutated(a, ("class",)), "E_DESCRIBE"),
             ("no class_hash", mutated(a, ("class_hash",)), "E_DESCRIBE"),
             ("no descriptor", mutated(a, ("descriptor",)), "E_DESCRIBE"),
@@ -1805,7 +1804,6 @@ class DescribeTest(unittest.TestCase):
     def test_an_object_answer_exactly(self) -> None:
         a = object_answer()
         table: List[Tuple[Any, ...]] = [
-            ("another member", dict(a, note="x"), "E_DESCRIBE"),
             ("no object", mutated(a, ("object",)), "E_DESCRIBE"),
             ("no object_id", mutated(a, ("object_id",)), "E_DESCRIBE"),
             ("no short_id", mutated(a, ("short_id",)), "E_DESCRIBE"),
@@ -2014,8 +2012,8 @@ class VectorsThroughTheApiTest(unittest.TestCase):
 
 class ApiSurfaceTest(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.7.0")  # spec-0.6.2 bumped it (0.6.1 before)
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.0")
+        self.assertEqual(datumesh.__version__, "0.7.1")  # spec-0.7.1 bumped it (0.7.0 before)
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.1")
 
     def test_public_names(self) -> None:
         names = ("DescribeResult", "FunctionDefinition", "ClassDefinition", "KEY_NORMALISATIONS", "RESOLUTION_KINDS",

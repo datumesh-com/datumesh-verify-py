@@ -904,9 +904,11 @@ class DescribeFunctionTest(unittest.TestCase):
             with self.subTest("missing " + m):
                 res = fn_check(edit(FN_ANSWER, (m,)))
                 self.assertEqual((res.ok, res.code), (False, "E_DESCRIBE"))
-        for extra in ("class", "methods", "extra", "object"):
+        for extra in ("class", "methods", "object"):  # defined members of other answers stay refused
             with self.subTest("extra " + extra):
                 self.assertEqual(fn_check(dict(FN_ANSWER, **{extra: 1})).code, "E_DESCRIBE")
+        # since spec-0.7.1 (16.8) a member the client does not know is ignored
+        self.assertTrue(fn_check(dict(FN_ANSWER, extra=1)).ok)
         # description is optional
         self.assertTrue(fn_check(edit(FN_ANSWER, ("description",))).ok)
 
