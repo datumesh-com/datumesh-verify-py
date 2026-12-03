@@ -26,7 +26,16 @@ FUNCTION_MEMBERS = ("args", "fn", "fn_hash", "kind", "returns")
 #: spec-0.6.1 (16.8): a class answer and a function answer may carry ``publisher``, the host of their name's namespace.
 #: spec-0.7.0 (C2, 16.8): and ``facets``, the catalogue entry's facets (D121), in a class answer, a function answer and a
 #: find result.
-FUNCTION_OPTIONAL = ("description", "facets", "publisher", "source", "tests")
+#: spec-0.7.1 (S2, 16.8): a function answer of a listed name carries ``listed``, ``mesh`` and ``last_seen`` with
+#: ``publisher``, together (_check_listed); a class answer is never listed.
+FUNCTION_OPTIONAL = ("description", "facets", "last_seen", "listed", "mesh", "publisher", "source", "tests")
+#: spec-0.7.1 (S2, 16.8, 9.6): the members a describe answer (of any kind) or a find result defines. A class or a
+#: function answer, and a find result, drop every other member before they are checked: a client ignores a member it
+#: does not know (mirrors tools/canon.py DESCRIBE_DEFINED).
+DESCRIBE_DEFINED = frozenset((
+    "args", "call", "class", "class_hash", "descriptor", "description", "domains", "extensions", "facets", "fn",
+    "fn_hash", "host", "kind", "last_seen", "listed", "mesh", "methods", "object", "object_id", "publisher",
+    "resolved", "returns", "rule", "same_as", "short_id", "source", "tests"))
 CLASS_OPTIONAL = ("facets", "publisher")
 #: spec-0.7.0 (K9, K8, 16.8): an object answer may carry its class's extensions, and, for N[label], its resolved.
 OBJECT_MEMBERS = ("call", "kind", "methods", "object", "object_id", "short_id")
@@ -48,13 +57,19 @@ class DescribeResult:
     """The outcome of :func:`check_describe` and :func:`check_find_result`. ``ok`` and ``code`` (``"OK"``,
     ``"E_DESCRIBE"``, ``"E_PARSE_JSON"`` or ``"E_PARSE_DUPLICATE_KEY"``); ``detail`` says what failed; ``path`` where;
     ``kind`` (``"class"``, ``"object"``, ``"function"`` since spec-0.6.0, or ``"catalog"`` since spec-0.7.0) when the
-    answer is ok, else None (a find result has none)."""
+    answer is ok, else None (a find result has none). Since spec-0.7.1 (S2, 16.8, 9.6): for a function answer or a find
+    result, ``listed`` (True for a listed name, else None), ``mesh`` (the origin of the name's host, a listed name's),
+    ``publisher`` and ``last_seen`` (a date), as the answer carries them; else None."""
 
     ok: bool
     code: str
     detail: str
     path: Optional[str]
     kind: Optional[str]
+    listed: Optional[bool] = None
+    mesh: Optional[str] = None
+    publisher: Optional[str] = None
+    last_seen: Optional[str] = None
 
 
 class _Bad(Exception):
@@ -62,6 +77,36 @@ class _Bad(Exception):
         super().__init__(detail)
         self.detail = detail
         self.path = path
+
+
+def _check_listed(a: Dict[str, Any], name: Any) -> None:
+    """spec-0.7.1 (S2, 16.8, 9.6): on a function answer or a find result of a name, ``listed`` (true), ``mesh``,
+    ``publisher`` and ``last_seen`` (a date) go together; ``mesh`` and ``last_seen`` are absent otherwise. ``mesh``
+    is the origin of the name's host (9.6); ``publisher`` the host (checked where it is read)."""
+    if "listed" not in a:
+        if "mesh" in a or "last_seen" in a:
+            raise _Bad("mesh and last_seen are given with listed only", "listed")
+        return
+    if a["listed"] is not True:
+        raise _Bad("listed is true when present", "listed")
+    for k in ("mesh", "publisher", "last_seen"):
+        if k not in a:
+            raise _Bad(f"a listed result carries {k}", k)
+    if not lx.listed_mesh_ok(a["mesh"], name):
+        raise _Bad("mesh is the origin of the listed name's host, https://<host> (a loopback origin for an unrooted "
+                   "host)", "mesh")
+    if not isinstance(a["last_seen"], str):
+        raise _Bad("last_seen is a date", "last_seen")
+    try:
+        lx.check_date(a["last_seen"], "last_seen")
+    except DatumeshError:
+        raise _Bad("last_seen is a date, YYYY-MM-DD", "last_seen") from None
+
+
+def _listed_fields(a: Dict[str, Any]) -> Dict[str, Any]:
+    """The listed members of a checked function answer or find result, as the result exposes them (None when absent)."""
+    return {"listed": True if a.get("listed") is True else None, "mesh": a.get("mesh"),
+            "publisher": a.get("publisher"), "last_seen": a.get("last_seen")}
 
 
 def _exact(a: Dict[str, Any], required: Tuple[str, ...], optional: Tuple[str, ...], what: str) -> None:
@@ -482,6 +527,7 @@ def _function_answer(a: Dict[str, Any], functions: Dict[str, Dict[str, Any]], tr
         raise _Bad("fn is a function name (2.3)", "fn") from None
     if "publisher" in a:
         _publisher(a["publisher"], "publisher", lx.host_of(a["fn"]))
+    _check_listed(a, a["fn"])
     fh = _hex64(a["fn_hash"], "fn_hash")
     if not isinstance(a["args"], dict):
         raise _Bad("args is an object", "args")
@@ -597,6 +643,8 @@ def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mappin
         # the source text of the numbers, when the answer is text: 1.0 and 1e0 are not integers (16.8)
         tree = number_tree(answer) if isinstance(answer, (str, bytes, bytearray, memoryview)) else None
         kind = data.get("kind")
+        if kind in ("class", "function"):  # spec-0.7.1 (S2): members no describe answer defines are ignored
+            data = {k: v for k, v in data.items() if k in DESCRIBE_DEFINED}
         if kind == "catalog":
             _catalog(data, tree)
             return DescribeResult(True, "OK", "a catalogue: its domains, counts and top subjects agree", None,
@@ -611,7 +659,7 @@ def check_describe(answer: Union[str, bytes, Mapping[str, Any]], classes: Mappin
         if kind == "function":
             _function_answer(data, fns, tree)
             return DescribeResult(True, "OK", "a function answer: its signature agrees with the held descriptor, if "
-                                  "one is held", None, "function")
+                                  "one is held", None, "function", **_listed_fields(data))
         raise _Bad("kind is class, object, function or catalog", "kind")
     except _Bad as b:
         return DescribeResult(False, "E_DESCRIBE", b.detail, b.path, None)
@@ -632,13 +680,16 @@ def check_find_result(result: Union[str, bytes, Mapping[str, Any]]) -> DescribeR
             raise _Bad("a find result is an object", "$")
         if "facets" in data:
             _facets(data["facets"], "facets")
+        data = {k: v for k, v in data.items() if k in DESCRIBE_DEFINED}  # spec-0.7.1 (S2): unknown members ignored
         if "publisher" in data:
             if not isinstance(data.get("fn"), str):
                 raise _Bad("a publisher needs its fn", "publisher")
             _publisher(data["publisher"], "publisher", lx.host_of(data["fn"]))
         if "source" in data:
             _relay_source(data["source"], "source")
-        return DescribeResult(True, "OK", "a find result: its publisher, source and facets agree", None, None)
+        _check_listed(data, data.get("fn"))  # spec-0.7.1 (S2): a listed result
+        return DescribeResult(True, "OK", "a find result: its publisher, source and facets agree", None, None,
+                              **_listed_fields(data))
     except _Bad as b:
         return DescribeResult(False, "E_DESCRIBE", b.detail, b.path, None)
     except DatumeshError as e:
