@@ -21,6 +21,13 @@ Since spec-0.6.1: namespaces whose segments after the host may be DNS names (2.3
 and the cell URI parser accept them), and an optional ``publisher`` in a describe answer of a class or a function
 (:func:`check_describe`). Both are additive; no function was removed or changed in meaning.
 
+Since spec-0.7.1 (not yet released): a ``not_covered`` envelope may carry ``E_LISTED_ELSEWHERE`` with ``mesh`` and
+``name`` (:attr:`EnvelopeResult.mesh`, :attr:`EnvelopeResult.name`), a read of a name a mesh lists from another mesh;
+a function answer and a find result of a listed name carry ``listed``, ``mesh``, ``publisher`` and ``last_seen``
+(:attr:`DescribeResult.listed` and its siblings); a class or function answer and a find result ignore the members no
+describe answer defines. The three codes E_LISTED_ELSEWHERE, E_FILES_DOC and E_KEY_NOT_HELD are appended to
+:data:`ERROR_CODES`. Every change is additive.
+
 Since spec-0.7.0 (the withdrawal round and the classes round, draft until released): a withdrawal is the null version:
 a receipt may carry ``withdrawn`` in place of ``type`` and ``value``, and a ``not_covered`` envelope may carry it as its
 ``receipt``, with ``trust`` and ``reason`` (:attr:`EnvelopeResult.reason`); a label's answer is ``reason`` alone. A
@@ -53,9 +60,9 @@ from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.7.0"
+SPEC_VERSION = "spec-0.7.1"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.

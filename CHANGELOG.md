@@ -1,3 +1,23 @@
+## 0.7.1 (unreleased)
+
+Conforms to the Datumesh specification revision `spec-0.7.1` (datumesh-spec at commit `0edfd28`, not yet released). Additions only for verifier libraries: no receipt, descriptor, unit or hash changes, and every receipt verifies as before. The revision's vectors that run by verifier libraries are checked by `tools/run_vectors.py`; the kinds of a host of plain files and `key-not-held` are skipped there with a reason (the reference checker `tools/files.py` checks them).
+
+Compatibility (spec-0.7.1, section 14): clients on libraries before their `spec-0.7.1` releases refuse a `not_covered` envelope with `E_LISTED_ELSEWHERE` with `E_ENVELOPE`, and a find or describe answer with a listed result, or with a member they do not know, with `E_DESCRIBE`. Meshes should wait for their consumers to upgrade before listing names of other meshes.
+
+Added:
+
+- `E_LISTED_ELSEWHERE` (SPEC 5.5, 16.8, D126): a `not_covered` envelope (404) may carry it, with `mesh` and `name`, both required and allowed with that code only. `mesh` is exactly `https://<host>`, the origin of the name's host, or, for an unrooted host, a loopback origin (9.6); `name` is a full function name. A verifier treats it as `E_NAME_UNBOUND`. It is never an `error` envelope's code, and it applies at `/cell`, the slice endpoint and a batch's items alike. `EnvelopeResult` gains `mesh` and `name` (set with that code, else None).
+- `E_FILES_DOC` (SPEC 10.2, 9.10, D129): a code an `error` envelope may carry, and a resolution code of a host of plain files.
+- `E_KEY_NOT_HELD` (SPEC 5.6, D132): the body of a reference mesh's convenience route; carried by no protocol envelope, so refused in every envelope.
+- Listed names (SPEC 16.8, 9.6, D127): a function answer or a `find` result of a listed name carries `listed` (true), `mesh`, `publisher` and `last_seen` (a date), together; `mesh` and `last_seen` are refused otherwise, and a class answer is never listed. `check_describe` and `check_find_result` expose them: `DescribeResult` gains `listed`, `mesh`, `publisher` and `last_seen` (None when absent).
+- `ERROR_CODES` has 68 codes: the three above appended, in the order of 10.2.
+- `tools/run_vectors.py`: `FILES_KINDS`, `CONVENIENCE_KINDS` and `SKIP_REASONS`, a reason for every skipped kind (formula evaluators, the files kinds and `key-not-held`).
+
+Changed:
+
+- Unknown members (SPEC 16.8, D127): a class answer, a function answer and a `find` result ignore a member that no describe answer or find result defines (the members of `DESCRIBE_DEFINED`), and check the rest as before. A member defined for another kind is still refused, and object and catalogue answers keep their exact members.
+- `__version__` (`0.7.1`), `SPEC_VERSION` (`spec-0.7.1`).
+
 ## 0.7.0 (spec-0.7.0)
 
 Conforms to the Datumesh specification revision `spec-0.7.0` (tag `spec-0.7.0`, commit `8be69cc`): the vectors of the revision (2139 in all; 1345 run by verifier libraries, the 794 formula-evaluator vectors skipped, `call` included). Step 7.5 (SPEC 10.1) bounds a computed receipt's `tx` from below by its latest input's `tx` (at or after it, as before at or before `asof`), where 0.7.0 drafts required equality. A withdrawal verifies at level `signed` even when recomputation data is given: step 7 is for computed receipts. Additions only for verifier libraries: no existing receipt, descriptor, unit or hash changes. The breaking change of the revision (an inherited method reads the cell of the class that defines it, 16.3, D115) concerns formula evaluation, which this library does not perform.
