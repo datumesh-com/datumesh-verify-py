@@ -47,8 +47,11 @@ its loopback URLs run through ``resolve_mesh`` as before.
 The kinds ``formula``, ``formula-eval``, ``excel``, ``decimal`` (spec-0.4.0) and
 ``call`` (spec-0.4.2) are for implementations of the formula dialect, not verifier
 libraries: this library evaluates no
-function. They are skipped, with the line ``{"id": ..., "error": null,
-"skipped": <kind>}``.
+function. Since spec-0.7.1 the kinds ``files``, ``files-bindings``, ``files-versions``,
+``files-members``, ``catalog`` and ``asof-pick`` (the hosts of plain files, 9.10) and
+``key-not-held`` (the convenience routes' body, 5.6) are checked by the reference checker
+tools/files.py, not by a verifier library. All of them are skipped, with the line
+``{"id": ..., "error": null, "skipped": <kind>}``; ``SKIP_REASONS`` gives each kind's reason.
 
     jq -c . spec/vectors/*/*.json | python tools/run_vectors.py
 """
@@ -70,6 +73,20 @@ except ImportError:  # running from a source checkout
 MESH = "mesh.example"
 #: Vector kinds for formula evaluators (SPEC 11, 15): skipped.
 FORMULA_KINDS = ("formula", "formula-eval", "excel", "decimal", "call")  # call: spec-0.4.2
+#: spec-0.7.1 (SPEC 11, 9.10): the kinds of a host of plain files, checked by the reference checker tools/files.py
+#: (that library verifies their receipts, as any receipt; it resolves no names): skipped.
+FILES_KINDS = ("files", "files-bindings", "files-versions", "files-members", "catalog", "asof-pick")
+#: spec-0.7.1 (S8, 5.6): the body of the reference mesh's convenience routes (E_KEY_NOT_HELD), checked by
+#: tools/files.py; carried by no protocol envelope: skipped.
+CONVENIENCE_KINDS = ("key-not-held",)
+#: Every kind this runner skips, with the reason it is skipped (the line written for it says the kind).
+SKIP_REASONS = {
+    **{k: "a formula evaluator's kind (SPEC 11, 15): this library evaluates no function" for k in FORMULA_KINDS},
+    **{k: "a host of plain files' kind (SPEC 9.10, 11): checked by the reference checker tools/files.py, not by a "
+          "verifier library" for k in FILES_KINDS},
+    **{k: "a convenience route's body (SPEC 5.6, D132): checked by the reference checker tools/files.py; carried by "
+          "no protocol envelope" for k in CONVENIENCE_KINDS},
+}
 
 
 def _env_keys(host: str, env: Dict[str, Any]) -> datumesh.KeysResult:
@@ -105,7 +122,7 @@ def run_vector(v: Dict[str, Any]) -> Dict[str, Any]:
     """Run one vector; return the output object (id, error, and outputs when valid)."""
     kind = v.get("kind")
     out: Dict[str, Any] = {"id": v.get("id"), "error": None}
-    if kind in FORMULA_KINDS:
+    if kind in SKIP_REASONS:
         out["skipped"] = kind
         return out
     try:
