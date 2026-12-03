@@ -26,7 +26,8 @@ CLASS_CODES = tuple(c for c in datumesh.ERROR_CODES if c.startswith("E_CLASS_"))
 #: The codes an `error` envelope may not carry (5.5): exactly these, and no other code of 10.2 (6d5633e).
 NOT_IN_ERROR = ("E_ENVELOPE", "E_DESCRIBE", "E_JOB_UNKNOWN", "E_SLICE_AT_CELL", "E_NAME_UNBOUND",
                 "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING", "E_UNROOTED_INPUT",
-                "E_NAMESPACE_SUSPENDED", "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION") + CLASS_CODES  # 0.6.0 (5.9)
+                "E_NAMESPACE_SUSPENDED", "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION") + CLASS_CODES + (  # 0.6.0 (5.9)
+    "E_LISTED_ELSEWHERE", "E_KEY_NOT_HELD")  # spec-0.7.1 (5.5): a not_covered code, and a convenience-route code
 
 
 # ---------------------------------------------------------------------------------------------------------------

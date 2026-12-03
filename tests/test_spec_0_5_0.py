@@ -311,9 +311,11 @@ class CodesTest(unittest.TestCase):
         codes = datumesh.ERROR_CODES
         i = codes.index("E_FOREIGN_UNAVAILABLE")
         self.assertEqual(codes[i + 1:i + 1 + len(NEW_CODES)], NEW_CODES)  # spec-0.6.0 appends two (E_WHATIF_*)
-        self.assertEqual(codes[i + 1 + len(NEW_CODES):], ("E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
-        self.assertEqual(len(codes), 65)
-        self.assertEqual(len(set(codes)), 65)
+        # spec-0.7.1 appends three after them (E_LISTED_ELSEWHERE, E_FILES_DOC, E_KEY_NOT_HELD)
+        self.assertEqual(codes[i + 1 + len(NEW_CODES):i + 3 + len(NEW_CODES)],
+                         ("E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
+        self.assertEqual(len(codes), 68)
+        self.assertEqual(len(set(codes)), 68)
 
     def test_codes_are_the_table_of_10_2(self) -> None:
         import re

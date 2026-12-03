@@ -69,8 +69,8 @@ def nc(body: Any, request: Dict[str, Any] = NCREQ, keys: Any = NCKEYS, status: i
 
 class VersionTest(unittest.TestCase):
     def test_version_strings(self) -> None:
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.0")
-        self.assertEqual(datumesh.__version__, "0.7.0")
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.1")
+        self.assertEqual(datumesh.__version__, "0.7.1")
 
 
 class WithdrawalReceiptTest(unittest.TestCase):
