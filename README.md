@@ -1,6 +1,6 @@
 # datumesh
 
-Verify [Datumesh](https://datumesh.com) receipts in Python. A receipt is a signed answer for one addressable data cell; this library checks its canonical form (RFC 8785 JSON) and its Ed25519 signature against the signer's published keys, and optionally the recomputation checks (function descriptor, input receipts and slice manifests, and a value you computed) and the content of a blob value, as the [Datumesh specification](https://github.com/datumesh-com/datumesh-spec/blob/spec-0.6.1/SPEC.md) (revision `spec-0.6.1`) defines. It also checks a mesh's response envelope (including `pending` jobs), resolves the unit of a cell's value, checks a host's mesh document for cross-mesh use, and, separately from verification, checks a computed receipt's licence against the inheritance rule (the entitlement check).
+Signed financial data you can check yourself. Every figure a [Datumesh](https://datumesh.com) publisher serves (a rate, a price, a reported number, or a value calculated from others) comes with a receipt signed by its publisher. This library checks that receipt on your machine, with no account (verification itself makes no network call): that the figure is exactly what the publisher signed, which key signed it, and, if you have the inputs, that the calculation behind it gives the same result.
 
 ```sh
 pip install datumesh
@@ -18,7 +18,7 @@ result = verify(vector["input"], keys)
 print(result.ok, result.level, result.key)  # True signed rates.example.org#d712b32a2cc5cb7c
 ```
 
-Website: https://datumesh.com · Specification: https://github.com/datumesh-com/datumesh-spec
+Docs: https://datumesh.com/docs/ · Specification ([spec-0.7.0](https://github.com/datumesh-com/datumesh-spec/blob/spec-0.7.0/SPEC.md)): https://github.com/datumesh-com/datumesh-spec
 
 ## API
 

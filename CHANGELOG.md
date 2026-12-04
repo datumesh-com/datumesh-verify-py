@@ -1,3 +1,7 @@
+## 0.7.0.post1 (spec-0.7.0)
+
+The package page only: a new summary and README introduction (what you get, one example, the docs link). The code is 0.7.0's, unchanged (`datumesh.__version__` stays `"0.7.0"`).
+
 ## 0.7.0 (spec-0.7.0)
 
 Conforms to the Datumesh specification revision `spec-0.7.0` (tag `spec-0.7.0`, commit `8be69cc`): the vectors of the revision (2139 in all; 1345 run by verifier libraries, the 794 formula-evaluator vectors skipped, `call` included). Step 7.5 (SPEC 10.1) bounds a computed receipt's `tx` from below by its latest input's `tx` (at or after it, as before at or before `asof`), where 0.7.0 drafts required equality. A withdrawal verifies at level `signed` even when recomputation data is given: step 7 is for computed receipts. Additions only for verifier libraries: no existing receipt, descriptor, unit or hash changes. The breaking change of the revision (an inherited method reads the cell of the class that defines it, 16.3, D115) concerns formula evaluation, which this library does not perform.
