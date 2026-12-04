@@ -151,7 +151,7 @@ class SurfaceTest(unittest.TestCase):
         self.assertEqual(datumesh.__version__, "0.7.0")
         self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.0")
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertRegex(text, r'(?m)^version = "0\.7\.0"$')
+        self.assertRegex(text, r'(?m)^version = "0\.7\.0\.post1"$')
         self.assertIn("spec-0.7.0", text)
 
     def test_trust_has_relayed_fifth(self) -> None:
