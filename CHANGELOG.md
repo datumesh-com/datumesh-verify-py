@@ -1,6 +1,6 @@
 ## 0.7.1 (spec-0.7.1)
 
-Conforms to the Datumesh specification revision `spec-0.7.1` (released 2026-12-05, tag `spec-0.7.1` on commit `cb8fd73`; vectors unchanged from `0edfd28`). Additions only for verifier libraries: no receipt, descriptor, unit or hash changes, and every receipt verifies as before. The revision's vectors that run by verifier libraries are checked by `tools/run_vectors.py`; the kinds of a host of plain files and `key-not-held` are skipped there with a reason (the reference checker `tools/files.py` checks them).
+Conforms to the Datumesh specification revision `spec-0.7.1` (released 2026-12-05 as tag `spec-0.7.1` on cb8fd73; vendored at the `spec-0.7.2` release commit 72593ea, which marks 9.10, hosts of plain files, provisional (D134) and changes nothing else; vectors unchanged from 0edfd28). Additions only for verifier libraries: no receipt, descriptor, unit or hash changes, and every receipt verifies as before. The revision's vectors that run by verifier libraries are checked by `tools/run_vectors.py`; the kinds of a host of plain files and `key-not-held` are skipped there with a reason (the reference checker `tools/files.py` checks them).
 
 Compatibility (spec-0.7.1, section 14): clients on libraries before their `spec-0.7.1` releases refuse a `not_covered` envelope with `E_LISTED_ELSEWHERE` with `E_ENVELOPE`, and a find or describe answer with a listed result, or with a member they do not know, with `E_DESCRIBE`. Meshes should wait for their consumers to upgrade before listing names of other meshes.
 
