@@ -10,9 +10,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 [ -f spec/vectors/receipt/stored-number.json ] || { echo "spec submodule missing: git submodule update --init" >&2; exit 1; }
-# spec-0.7.1: the branch spec-0.7.1 at 0edfd281585f4d4e134a88631543436263ef20ae, not yet released; replaced by the
-# tagged release commit at the spec release
-SPEC_COMMIT=0edfd281585f4d4e134a88631543436263ef20ae
+# spec-0.7.1: the release commit cb8fd73622aaa5229bfb9a5bf2fc52ae973f87a9 (tag spec-0.7.1, 2026-12-05)
+SPEC_COMMIT=cb8fd73622aaa5229bfb9a5bf2fc52ae973f87a9
 # The wheel is named by the version in pyproject.toml, so a version bump needs no edit here.
 VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
 [ -n "$VERSION" ] || { echo "no version in pyproject.toml" >&2; exit 1; }
