@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "datumesh"
 version = "0.7.1"
-description = "Verify Datumesh receipts (spec-0.7.1): RFC 8785 canonical JSON, Ed25519 signatures, slice-as-lineage, blobs, units (shares, pure, rates per share), cell URIs, response envelopes (pending jobs, pins, slice pages, batches, resolved calls), key documents with declarations, mesh documents (loopback URLs for unrooted hosts), licence inheritance (public: licences) and entitlement, classes, key normalisation, object keys, describe answers and define checks."
+description = "Signed financial data you can verify: check offline that a figure is exactly what its publisher signed, and how it was calculated."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
