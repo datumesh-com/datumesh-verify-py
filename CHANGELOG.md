@@ -7,7 +7,7 @@ Compatibility (spec-0.7.3, section 14): a client before its `spec-0.7.3` release
 Added:
 
 - Types `integer`, `year` and `month` (SPEC 3.8, 3.9; D137 to D139): `integer` is `-?(0|[1-9][0-9]*)` without `-0`, at most 128 characters (`E_CANON_INTEGER`, then `E_CANON_LIMIT`); `year` is four digits `0001` to `9999` (`E_CANON_YEAR`); `month` is `YYYY-MM` with a month `01` to `12` (`E_CANON_MONTH`). `TYPES` lists nine; checked in scalars, receipt values and valid-time members, cell and slice arguments, URI values, range objects, extents and literal defaults.
-- `ERROR_CODES` has 71 codes: `E_CANON_INTEGER`, `E_CANON_YEAR` and `E_CANON_MONTH`, in the order of SPEC 10.2 (after `E_CANON_DATE`). A `bad_request` envelope may carry them.
+- `ERROR_CODES` has 71 codes: `E_CANON_INTEGER`, `E_CANON_YEAR` and `E_CANON_MONTH`, appended at the end (SPEC 10.2 lists them among the canonical codes; as in datumesh-core 0.4.0 they come last, so the positions of the earlier codes do not move). A `bad_request` envelope may carry them.
 - Units (units.md 2.3, 2.5 to 2.6; D136): 510 new literals, 727 in all: the 24 SI atoms with UCUM's 20 prefixes (`units-si`), the tonnes `t`, `kt`, `Mt`, `Gt`, the durations `wk`, `mo`, `a`, the fixed symbols `m2`, `km2`, `m3`, `ha`, `Wh`, `MWh`, `GWh`, `TWh`, `PWh`, and `ppm`, `ppb`. `tools/gen_units.py` reads the new `units-si`, `units-tonne`, `units-time` and `units-fixed` blocks; `_unitlist` has `SI`, `TONNE`, `TIME` and `FIXED`.
 
 Changed:
