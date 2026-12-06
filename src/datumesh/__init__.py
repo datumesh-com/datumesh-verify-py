@@ -22,7 +22,7 @@ and the cell URI parser accept them), and an optional ``publisher`` in a describ
 (:func:`check_describe`). Both are additive; no function was removed or changed in meaning.
 
 Since spec-0.7.3 (the units round): the types ``integer``, ``year`` and ``month`` (SPEC 3.8, 3.9) with the codes
-E_CANON_INTEGER, E_CANON_YEAR and E_CANON_MONTH (appended to :data:`ERROR_CODES`); ``year`` and
+E_CANON_INTEGER, E_CANON_YEAR and E_CANON_MONTH (inserted in :data:`ERROR_CODES` in the order of 10.2); ``year`` and
 ``month`` may be valid time, an ``integer``, ``year`` or ``month`` takes no unit, and they may be extent and range
 types; the unit list has 727 literals (units.md 2.3, 2.5 to 2.6). Every change is additive.
 

@@ -17,9 +17,8 @@ from typing import NoReturn, Optional
 #: ``E_FILES_DOC`` (a host of plain files' document, index file or catalogue that fails, 9.10: a resolution code,
 #: never a verification result) and ``E_KEY_NOT_HELD`` (the body of a convenience route's 404, carried by no
 #: protocol envelope, 5.6).
-#: spec-0.7.3: ``E_CANON_INTEGER``, ``E_CANON_YEAR`` and ``E_CANON_MONTH`` (3.8, 3.9), appended at the end (10.2 lists
-#: them among the canonical codes; as in datumesh-core 0.4.0 they come last, so the indexes of the earlier codes do
-#: not move).
+#: spec-0.7.3: ``E_CANON_INTEGER``, ``E_CANON_YEAR`` and ``E_CANON_MONTH`` (3.8, 3.9), inserted after ``E_CANON_DATE``,
+#: where the table of 10.2 has them (the list is that table's order, checked against SPEC.md by the tests).
 ERROR_CODES: tuple[str, ...] = (
     "E_PARSE_JSON",
     "E_PARSE_DUPLICATE_KEY",
@@ -34,6 +33,9 @@ ERROR_CODES: tuple[str, ...] = (
     "E_CANON_NUMBER",
     "E_CANON_UNIT",
     "E_CANON_DATE",
+    "E_CANON_INTEGER",
+    "E_CANON_YEAR",
+    "E_CANON_MONTH",
     "E_CANON_INSTANT",
     "E_CANON_STRING",
     "E_CANON_BLOB",
@@ -89,9 +91,6 @@ ERROR_CODES: tuple[str, ...] = (
     "E_LISTED_ELSEWHERE",
     "E_FILES_DOC",
     "E_KEY_NOT_HELD",
-    "E_CANON_INTEGER",
-    "E_CANON_YEAR",
-    "E_CANON_MONTH",
 )
 
 
