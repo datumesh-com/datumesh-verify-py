@@ -21,7 +21,12 @@ Since spec-0.6.1: namespaces whose segments after the host may be DNS names (2.3
 and the cell URI parser accept them), and an optional ``publisher`` in a describe answer of a class or a function
 (:func:`check_describe`). Both are additive; no function was removed or changed in meaning.
 
-Since spec-0.7.1 (not yet released): a ``not_covered`` envelope may carry ``E_LISTED_ELSEWHERE`` with ``mesh`` and
+Since spec-0.7.3 (the units round): the types ``integer``, ``year`` and ``month`` (SPEC 3.8, 3.9) with the codes
+E_CANON_INTEGER, E_CANON_YEAR and E_CANON_MONTH (inserted in :data:`ERROR_CODES` in the order of 10.2); ``year`` and
+``month`` may be valid time, an ``integer``, ``year`` or ``month`` takes no unit, and they may be extent and range
+types; the unit list has 727 literals (units.md 2.3, 2.5 to 2.6). Every change is additive.
+
+Since spec-0.7.1: a ``not_covered`` envelope may carry ``E_LISTED_ELSEWHERE`` with ``mesh`` and
 ``name`` (:attr:`EnvelopeResult.mesh`, :attr:`EnvelopeResult.name`), a read of a name a mesh lists from another mesh;
 a function answer and a find result of a listed name carry ``listed``, ``mesh``, ``publisher`` and ``last_seen``
 (:attr:`DescribeResult.listed` and its siblings); a class or function answer and a find result ignore the members no
@@ -60,9 +65,9 @@ from ._objectkey import format_key, object_id, object_json, parse_key, short_id
 from ._uri import format_uri, parse_uri, uri_to_https
 from ._verify import VerifyResult, load, payload_bytes, verify
 
-__version__ = "0.7.1"
+__version__ = "0.7.3"
 #: The specification revision this package conforms to.
-SPEC_VERSION = "spec-0.7.1"
+SPEC_VERSION = "spec-0.7.3"
 #: Every literal unit listed in units.md (index units, ``index:<period>=<value>``, are a pattern and not listed).
 UNITS = tuple(sorted(_units.LITERALS))
 #: The currency codes of units.md 2.1.

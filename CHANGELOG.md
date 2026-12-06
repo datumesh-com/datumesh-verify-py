@@ -1,3 +1,21 @@
+## 0.7.3 (spec-0.7.3)
+
+Conforms to the Datumesh specification revision `spec-0.7.3` (the units round; not yet released as a tag; vendored at the branch commit b3d2a22). 2660 vectors in all: the 1554 run by verifier libraries pass, and the runner's output for them is identical to that of datumesh-core 0.4.0 (the Rust implementation of the same round); the formula-evaluator vectors and the kinds of a host of plain files are skipped as before. Additions only for verifier libraries: no existing receipt, descriptor or hash changes, and every receipt verifies as before. Formula changes of the round (bare numbers next to years and months, `E_FORMULA_AMBIGUOUS`, `last_before` and `first_after` along year and month keys, the 8.3 correction) concern formula evaluation, which this library does not perform.
+
+Compatibility (spec-0.7.3, section 14): a client before its `spec-0.7.3` release refuses a value, declaration or range of `integer`, `year` or `month` with `E_CANON_TYPE`, and a descriptor that uses a new unit with `E_CANON_UNIT`; both fail safe.
+
+Added:
+
+- Types `integer`, `year` and `month` (SPEC 3.8, 3.9; D137 to D139): `integer` is `-?(0|[1-9][0-9]*)` without `-0`, at most 128 characters (`E_CANON_INTEGER`, then `E_CANON_LIMIT`); `year` is four digits `0001` to `9999` (`E_CANON_YEAR`); `month` is `YYYY-MM` with a month `01` to `12` (`E_CANON_MONTH`). `TYPES` lists nine; checked in scalars, receipt values and valid-time members, cell and slice arguments, URI values, range objects, extents and literal defaults.
+- `ERROR_CODES` has 71 codes: `E_CANON_INTEGER`, `E_CANON_YEAR` and `E_CANON_MONTH`, in the order of SPEC 10.2 (after `E_CANON_DATE`). A `bad_request` envelope may carry them.
+- Units (units.md 2.3, 2.5 to 2.6; D136): 510 new literals, 727 in all: the 24 SI atoms with UCUM's 20 prefixes (`units-si`), the tonnes `t`, `kt`, `Mt`, `Gt`, the durations `wk`, `mo`, `a`, the fixed symbols `m2`, `km2`, `m3`, `ha`, `Wh`, `MWh`, `GWh`, `TWh`, `PWh`, and `ppm`, `ppb`. `tools/gen_units.py` reads the new `units-si`, `units-tonne`, `units-time` and `units-fixed` blocks; `_unitlist` has `SI`, `TONNE`, `TIME` and `FIXED`.
+
+Changed:
+
+- Valid time (SPEC 7, 10.1 step 4): a valid-time argument may also be a `year` or a `month` (`VALID_TIME_TYPES`; never an `integer`), and `"default": "asof"` is allowed on them. An `integer`, `year` or `month` argument takes no `unit` (`E_CANON_UNIT`).
+- Extent ranges (SPEC 7) and slice range objects (SPEC 4.4) also take `integer`, `year` and `month`; integers order numerically, years and months chronologically.
+- `__version__` (`0.7.3`), `SPEC_VERSION` (`spec-0.7.3`); `scripts/package-test.sh` expects the spec submodule at b3d2a22.
+
 ## 0.7.1 (spec-0.7.1)
 
 Conforms to the Datumesh specification revision `spec-0.7.1` (released 2026-12-05 as tag `spec-0.7.1` on cb8fd73; vendored at the `spec-0.7.2` release commit 72593ea, which marks 9.10, hosts of plain files, provisional (D134) and changes nothing else; vectors unchanged from 0edfd28). Additions only for verifier libraries: no receipt, descriptor, unit or hash changes, and every receipt verifies as before. The revision's vectors that run by verifier libraries are checked by `tools/run_vectors.py`; the kinds of a host of plain files and `key-not-held` are skipped there with a reason (the reference checker `tools/files.py` checks them).

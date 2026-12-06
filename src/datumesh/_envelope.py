@@ -56,12 +56,14 @@ PAGE_MEMBERS: Tuple[Tuple[str, ...], Tuple[str, ...]] = (("members", "slice"),
                                                          ("next", "fn_hash") + SHORT_CALL_MEMBERS)
 #: Codes a bad_request may carry: the codes parse can raise (SPEC 5.4, 5.5), E_CANON_HEX (a pin) and
 #: E_SLICE_AT_CELL since spec-0.4.2, E_SHORT_ID_AMBIGUOUS since spec-0.5.0 (16.8), and since spec-0.5.0 (5.8, 10.2)
-#: E_KEY_NORMALISATION and E_KEY_ENCODING for a call's key. E_JOB_UNKNOWN too, bound to a job URL in step 5.
+#: E_KEY_NORMALISATION and E_KEY_ENCODING for a call's key, and since spec-0.7.3 (5.5, 3.8, 3.9) E_CANON_INTEGER,
+#: E_CANON_YEAR and E_CANON_MONTH. E_JOB_UNKNOWN too, bound to a job URL in step 5.
 BAD_REQUEST_CODES = frozenset((
     "E_PARSE_URI", "E_CANON_NAME", "E_CANON_ARG_NAME", "E_CANON_ARG_DUPLICATE", "E_CANON_ARG_ORDER",
     "E_CANON_PERCENT", "E_CANON_TYPE", "E_CANON_NUMBER", "E_CANON_DATE", "E_CANON_INSTANT", "E_CANON_STRING",
     "E_CANON_BLOB", "E_CANON_LIMIT", "E_ARG_UNKNOWN", "E_ARG_MISSING", "E_CANON_HEX", "E_SLICE_AT_CELL",
-    "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING"))
+    "E_SHORT_ID_AMBIGUOUS", "E_KEY_NORMALISATION", "E_KEY_ENCODING",
+    "E_CANON_INTEGER", "E_CANON_YEAR", "E_CANON_MONTH"))
 #: Codes an error may carry: every code of SPEC 10.2 but the ones the spec refuses in it (5.5, 6d5633e): E_ENVELOPE
 #: and E_DESCRIBE (client codes), the request codes E_JOB_UNKNOWN (spec-0.4.1), E_SLICE_AT_CELL and E_NAME_UNBOUND
 #: (spec-0.4.2), E_UNROOTED_INPUT, E_NAMESPACE_SUSPENDED and E_SHORT_ID_AMBIGUOUS (spec-0.5.0), the key codes

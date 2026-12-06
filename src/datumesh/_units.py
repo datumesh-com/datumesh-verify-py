@@ -19,8 +19,9 @@ SOURCE_SHA256 = _unitlist.SOURCE_SHA256
 CURRENCIES = frozenset(_unitlist.CURRENCY)
 #: The literal that a rate's ``per`` may also be (units.md 2.3, spec-0.6.2): a number of shares.
 SHARES = "shares"
-#: Every listed literal unit (units.md 2.1-2.3). Index units are a pattern, see :func:`is_literal_unit`.
-LITERALS = frozenset(_unitlist.CURRENCY + _unitlist.PHYSICAL + _unitlist.RATIO)
+#: Every listed literal unit (units.md 2.1-2.3, and since spec-0.7.3 2.5-2.6). Index units are a pattern, see :func:`is_literal_unit`.
+LITERALS = frozenset(_unitlist.CURRENCY + _unitlist.PHYSICAL + _unitlist.RATIO + _unitlist.SI + _unitlist.TONNE
+                     + _unitlist.TIME + _unitlist.FIXED)
 
 LIMIT_INDEX_UNIT = 64
 _INDEX = re.compile(r"index:([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?=(.*)", re.S)

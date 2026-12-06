@@ -228,14 +228,14 @@ def _signature_canonical(v: Dict[str, Any], path: str) -> None:
                 fail("E_CANON_UNIT", "a number argument declares its unit", p)
             _units.check_unit(decl["unit"], args, _child(p, "unit"))
         elif "unit" in decl:
-            fail("E_CANON_UNIT", "only number arguments have a unit", _child(p, "unit"))
+            fail("E_CANON_UNIT", "only number arguments have a unit (an integer, year or month takes none)", _child(p, "unit"))
         if decl["valid"] and t not in lx.VALID_TIME_TYPES:
-            fail("E_CANON_TYPE", "a valid-time argument must be a date, instant or string", p)
+            fail("E_CANON_TYPE", "a valid-time argument must be a date, instant, string, year or month", p)
         if "classes" in decl:
             if t != "string":
                 fail("E_CANON_TYPE", "classes is for a string argument, which holds an object key", p)
             _classes_canonical(decl["classes"], _child(p, "classes"))
-        if decl.get("default") == "asof" and (t not in ("date", "instant") or not decl["valid"]):
+        if decl.get("default") == "asof" and (t not in ("date", "instant", "year", "month") or not decl["valid"]):
             fail("E_CANON_TYPE", 'default "asof" is for a valid-time date or instant argument', _child(p, "default"))
         if "key_normalisation" in decl and (t != "string" or "classes" in decl):
             fail("E_CANON_TYPE", "key_normalisation is for a string argument without classes",
@@ -292,8 +292,8 @@ def _extent_canonical(t: str, ext: Any, path: str) -> None:
     if t in ("boolean", "blob"):
         fail("E_CANON_TYPE", f"a {t} argument has no extent", path)
     if isinstance(ext, dict):
-        if t not in ("date", "number"):
-            fail("E_CANON_TYPE", f"an extent range is for date and number arguments, not {t}", path)
+        if t not in ("date", "number", "integer", "year", "month"):
+            fail("E_CANON_TYPE", f"an extent range is for date, number, integer, year and month arguments, not {t}", path)
         for end in ("hi", "lo"):  # JCS order
             ep = _child(path, end)
             lx.check_typed_value(t, ext[end], None, ep)
@@ -510,7 +510,7 @@ def receipt_consistency(v: Dict[str, Any], path: str = "$") -> None:
         if name not in args or not same_scalar(valid[name], args[name]):
             fail("E_VALID_MISMATCH", f"valid.{name} does not echo cell.args.{name}", p)
         if valid[name]["type"] not in lx.VALID_TIME_TYPES:
-            fail("E_VALID_MISMATCH", "valid-time arguments are dates, instants or strings", p)
+            fail("E_VALID_MISMATCH", "valid-time arguments are dates, instants, strings, years or months", p)
     if not (v["tx"] <= v["asof"] <= v["issued"]):
         fail("E_TIME_ORDER", "requires tx <= asof <= issued", path)
     if "source" in v and not v["source"]["retrieved"] <= v["issued"]:  # spec-0.6.0, 8.2
@@ -519,7 +519,7 @@ def receipt_consistency(v: Dict[str, Any], path: str = "$") -> None:
 
 # ---------------------------------------------------------------- slice objects and manifests (spec-0.4.0)
 
-RANGE_TYPES = ("date", "instant", "number", "string")
+RANGE_TYPES = ("date", "instant", "number", "string", "integer", "year", "month")
 
 
 def is_version_slice(v: Dict[str, Any]) -> bool:
@@ -591,7 +591,7 @@ def slice_canonical(v: Dict[str, Any], path: str = "$") -> None:
             continue
         t = item["type"]
         if t not in RANGE_TYPES:
-            fail("E_CANON_TYPE", f"a range is of a date, instant, number or string, not {t!r}", _child(p, "type"))
+            fail("E_CANON_TYPE", f"a range is of a date, instant, number, string, integer, year or month, not {t!r}", _child(p, "type"))
         lx.check_typed_value(t, item["hi"], None, _child(p, "hi"))
         lx.check_typed_value(t, item["lo"], None, _child(p, "lo"))
     lx.check_name(v["fn"], _child(path, "fn"))

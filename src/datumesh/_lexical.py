@@ -15,8 +15,10 @@ from typing import Any, Optional, Tuple
 from ._errors import fail
 from ._unicode import is_assigned, is_nfc
 
-TYPES = ("blob", "boolean", "date", "instant", "number", "string")
-VALID_TIME_TYPES = ("date", "instant", "string")
+#: The nine types (SPEC 3): six before spec-0.7.3, which adds ``integer``, ``year`` and ``month``.
+TYPES = ("blob", "boolean", "date", "instant", "number", "string", "integer", "year", "month")
+#: The types a valid-time argument may have (SPEC 7); ``year`` and ``month`` since spec-0.7.3, never ``integer``.
+VALID_TIME_TYPES = ("date", "instant", "string", "year", "month")
 
 LIMIT_NAME = 64
 LIMIT_FUNCTION_NAME = 512
@@ -41,6 +43,9 @@ _NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 _LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _DIGITS = re.compile(r"[0-9]+")
 _NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?")
+_INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
+_YEAR = re.compile(r"[0-9]{4}")
+_MONTH = re.compile(r"([0-9]{4})-([0-9]{2})")
 _DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 _INSTANT = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})\.[0-9]{6}Z")
 _HEX16 = re.compile(r"[0-9a-f]{16}")
@@ -162,6 +167,28 @@ def check_instant(s: str, path: Optional[str]) -> None:
         fail("E_CANON_INSTANT", f"not a UTC instant YYYY-MM-DDTHH:MM:SS.ffffffZ: {s!r}", path)
 
 
+def check_integer(s: str, path: Optional[str]) -> None:
+    """An integer (SPEC 3.8, spec-0.7.3): a number's form without a fraction, not ``-0``. The form first
+    (E_CANON_INTEGER), then at most 128 characters, sign included (E_CANON_LIMIT)."""
+    if not _INTEGER.fullmatch(s) or s == "-0":
+        fail("E_CANON_INTEGER", f"not a canonical integer: {s!r}", path)
+    if len(s) > LIMIT_NUMBER:
+        fail("E_CANON_LIMIT", f"integer longer than {LIMIT_NUMBER} characters", path)
+
+
+def check_year(s: str, path: Optional[str]) -> None:
+    """A year (SPEC 3.9, spec-0.7.3): exactly four digits, ``0001`` to ``9999``."""
+    if not _YEAR.fullmatch(s) or s == "0000":
+        fail("E_CANON_YEAR", f"not a four-digit year 0001 to 9999: {s!r}", path)
+
+
+def check_month(s: str, path: Optional[str]) -> None:
+    """A month (SPEC 3.9, spec-0.7.3): ``YYYY-MM``, a year as above and a month ``01`` to ``12``."""
+    m = _MONTH.fullmatch(s)
+    if not m or m.group(1) == "0000" or not 1 <= int(m.group(2)) <= 12:
+        fail("E_CANON_MONTH", f"not a YYYY-MM calendar month: {s!r}", path)
+
+
 def check_blob(s: str, path: Optional[str]) -> None:
     """``<sha256>:<length>:<media type>`` (SPEC 3.7). Every failure is E_CANON_BLOB."""
     m = _BLOB.fullmatch(s)
@@ -218,9 +245,9 @@ def is_slice_entry(s: str) -> bool:
 
 
 def order_key(type_: str, s: str) -> Any:
-    """The order of a type's canonical lexical values (SPEC 7, 15.13): numbers numerically, dates and
-    instants chronologically (their canonical forms compare as strings, 3.2-3.3), strings by code point."""
-    if type_ == "number":
+    """The order of a type's canonical lexical values (SPEC 7, 15.13): numbers and integers numerically, dates, instants,
+    years and months chronologically (their canonical forms compare as strings, 3.2-3.3), strings by code point."""
+    if type_ in ("number", "integer"):
         return Decimal(s)
     return s
 
@@ -280,6 +307,12 @@ def check_typed_value(type_: str, value: Any, path_type: Optional[str], path_val
         fail("E_CANON_TYPE", f"a {type_} value is a JSON string", path_value)
     if type_ == "number":
         check_number(value, path_value)
+    elif type_ == "integer":
+        check_integer(value, path_value)
+    elif type_ == "year":
+        check_year(value, path_value)
+    elif type_ == "month":
+        check_month(value, path_value)
     elif type_ == "date":
         check_date(value, path_value)
     elif type_ == "instant":

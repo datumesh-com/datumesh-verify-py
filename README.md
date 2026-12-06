@@ -4,7 +4,7 @@ Signed financial data you can check yourself. Every figure a [Datumesh](https://
 
 ```sh
 pip install datumesh
-git clone --depth 1 --branch spec-0.7.1 https://github.com/datumesh-com/datumesh-spec && cd datumesh-spec
+git clone --depth 1 --branch spec-0.7.3 https://github.com/datumesh-com/datumesh-spec && cd datumesh-spec
 ```
 
 ```python
@@ -18,12 +18,13 @@ result = verify(vector["input"], keys)
 print(result.ok, result.level, result.key)  # True signed rates.example.org#d712b32a2cc5cb7c
 ```
 
-Docs: https://datumesh.com/docs/ · Specification ([spec-0.7.1](https://github.com/datumesh-com/datumesh-spec/blob/spec-0.7.1/SPEC.md)): https://github.com/datumesh-com/datumesh-spec
+Docs: https://datumesh.com/docs/ · Specification ([spec-0.7.3](https://github.com/datumesh-com/datumesh-spec/blob/spec-0.7.3/SPEC.md)): https://github.com/datumesh-com/datumesh-spec
 
 ## API
 
 - `verify(receipt, keys, recompute=None, blob=None) -> VerifyResult`: runs the verification procedure of SPEC 10.1. Never raises for an invalid receipt or bad key material; the result has `ok`, `code` (`"OK"` or an error code), `level` (`"signed"` or `"recomputed"`), `hash`, `key`, `detail` and `path`. Two codes come with success, at level `signed` (SPEC 10.1 step 7.6): `"E_EVAL_UNAVAILABLE"` when you pass `recompute` without a `value` because you could not evaluate the function (the other recomputation checks still run first), and `"E_INPUT_SUPERSEDED"` when your value differs but the evaluation's `lineage` shows that an input was replaced by a later version (the receipt is historical, not wrong). It uses no network: keys are an argument (a key document, a `KeysResult`, a `{key id: public key}` mapping, or a list of these). `recompute` takes the descriptor (leave it out if you have none; `None` is a JSON null and fails the hash check), the input receipts (slice members included), the manifests of slice entries (`slice:<slice id>:<members hash>`), the value you computed and optionally the evaluation's lineage (the library does not evaluate functions, formulas included); `blob` takes the content bytes of a blob value, whose length and SHA-256 are then checked (step 7.7, reported as `blob_checked`).
 - `check_envelope(status, body, keys, request) -> EnvelopeResult`: checks a mesh's response to `https://<mesh>/cell/...` (SPEC 5.5), verifies the receipt inside it, and checks that it answers your request (`request` is `{"cell_id": ..., "asof": ...}`, `asof` only if you asked for one; the receipt's `asof` must be at or before it, for `ok` and `stale` alike). A `not_covered` envelope may carry a formula evaluation `fault` (exposed as `fault`). The envelope itself is unsigned: `stale`, `superseded_by`, a `verified` label and the currency `ok` asserts remain the mesh's claims.
+- Units round (spec-0.7.3, SPEC 3.8, 3.9, 7, units.md 2.3, 2.5 to 2.6): the scalar types `integer`, `year` and `month` (codes `E_CANON_INTEGER`, `E_CANON_YEAR`, `E_CANON_MONTH`) in values, URIs, slices, descriptors and receipts; `year` and `month` may be valid time; the unit list grows to 727 literals (SI units with prefixes, tonnes, `wk`, `mo`, `a`, `m2`, `km2`, `m3`, `ha`, `Wh`..`PWh`, `ppm`, `ppb`).
 - Withdrawals and slice members (spec-0.7.0, SPEC 3.6, 8.1, 5.5, 5.9): a receipt may carry `withdrawn` (the reason) in place of `type` and `value`, the null version of a cell; `check_envelope` accepts it as the `receipt` of a `not_covered` answer, with `trust` and `reason` (exposed as `EnvelopeResult.reason`), and a label whose lookup is withdrawn as `not_covered` with `reason` alone. A whatif request may replace a slice's whole member set with `{"slice", "members"}`, and the scenario echoes it.
 - Classes round (spec-0.7.0, SPEC 16.4, 16.8, 9.6, 7): `check_find_result` checks one result of `find` (`publisher`, `source`, `facets`); describe answers may carry `facets`, the `extensions` and `resolved` of an object, and a catalogue answers kind `catalog`; the key normalisation `label_fold` (a label's, Unicode 15.1 case folding) and a literal default of a function argument are accepted; `resolved` may name a `chain` resolution.
 - Jobs (spec-0.4.1): a `pending` envelope (HTTP 202) carries `job`, `estimate_seconds` and `poll` (exposed on the result) and echoes your request, which must match. When you poll, pass the original request plus `"job": <the job id>`: the answer is checked against the original cell and `asof`, never the job URL, and only then may it be `bad_request` with `E_JOB_UNKNOWN` (ask again).
