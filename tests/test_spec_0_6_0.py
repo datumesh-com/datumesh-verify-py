@@ -84,8 +84,8 @@ class NewVectorsTest(unittest.TestCase):
     def test_counts_of_new_vectors(self) -> None:
         counts = collections.Counter(v["kind"] for v in new_vectors())
         # spec-0.6.0 (640898c): 90 new vectors; 941d9b5 adds five envelope vectors: 95 new; spec-0.6.1 adds 142; spec-0.6.2 adds 159: 1870 in all;
-        # the classes round and 0.7 round (datumesh-spec-cr 3fa35db) make 2139; spec-0.7.1 (0edfd28) adds 161: 2300
-        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 2300)
+        # the classes round and 0.7 round (datumesh-spec-cr 3fa35db) make 2139; spec-0.7.1 (0edfd28) adds 161: 2300; spec-0.7.3 (b3d2a22) adds 360: 2660
+        self.assertEqual(sum(collections.Counter(v["kind"] for v in load_vectors()).values()), 2660)
         self.assertEqual(counts["receipt"], 16, counts)  # 2 valid, 14 invalid
         self.assertEqual(counts["envelope"], 41, counts)  # 36, and 5 more in 941d9b5
         self.assertEqual(counts["describe"], 22, counts)
@@ -148,21 +148,21 @@ class NewVectorsTest(unittest.TestCase):
 
 class SurfaceTest(unittest.TestCase):
     def test_versions(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.7.1")
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.1")
+        self.assertEqual(datumesh.__version__, "0.7.3")
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.3")
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertRegex(text, r'(?m)^version = "0\.7\.1"$')
-        self.assertIn("spec-0.7.1", text)
+        self.assertRegex(text, r'(?m)^version = "0\.7\.3"$')
+        self.assertIn("spec-0.7.3", text)
 
     def test_trust_has_relayed_fifth(self) -> None:
         self.assertEqual(datumesh.TRUST, ("primary", "verified", "unverified", "computed", "relayed"))
 
     def test_error_codes_in_10_2_order(self) -> None:
         codes = datumesh.ERROR_CODES
-        self.assertEqual(len(codes), 68)  # spec-0.7.1 appends three after the whatif codes (10.2)
-        self.assertEqual(codes[62:65], ("E_DESCRIBE", "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
+        self.assertEqual(len(codes), 71)  # spec-0.7.1 appends three after the whatif codes; spec-0.7.3 puts three after E_CANON_DATE (10.2)
+        self.assertEqual(codes[65:68], ("E_DESCRIBE", "E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
         self.assertEqual(len(set(codes)), len(codes))
-        self.assertEqual(codes[:63][-1], "E_DESCRIBE")  # the 63 of spec-0.5.0 are unchanged, in their order
+        self.assertEqual(codes[:66][-1], "E_DESCRIBE")  # the 63 of spec-0.5.0 keep their order (with spec-0.7.3's three after E_CANON_DATE)
         self.assertEqual(codes[0], "E_PARSE_JSON")
 
     def test_new_codes_are_not_verification_results(self) -> None:

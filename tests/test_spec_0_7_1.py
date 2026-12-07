@@ -51,7 +51,7 @@ class CodesTest(unittest.TestCase):
         codes = datumesh.ERROR_CODES
         self.assertEqual(codes[-3:], NEW_CODES)
         self.assertEqual(codes[-5:-3], ("E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
-        self.assertEqual(len(codes), 68)
+        self.assertEqual(len(codes), 71)  # spec-0.7.3: three more, after E_CANON_DATE (10.2)
 
     def test_datumesh_error_accepts_them(self) -> None:
         for c in NEW_CODES:

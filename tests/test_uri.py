@@ -28,8 +28,8 @@ class UriTest(unittest.TestCase):
                 self.assertEqual(format_uri(ref), v["input"])
                 self.assertEqual(parse_uri(format_uri(v["object"]), v["signature"]), v["object"])
                 n += 1
-        self.assertEqual(n, 24)  # spec-0.4.2: four pinned URIs; spec-0.6.1: 9 valid
-        self.assertEqual(len(vectors_of("uri", False)), 53)  # spec-0.4.2: five pin cases; spec-0.6.1: 16 invalid
+        self.assertEqual(n, 28)  # spec-0.4.2: four pinned URIs; spec-0.6.1: 9 valid; spec-0.7.3: 4 more
+        self.assertEqual(len(vectors_of("uri", False)), 59)  # spec-0.4.2: five pin cases; spec-0.6.1: 16 invalid; spec-0.7.3: 6 more
 
     def test_invalid_vectors(self) -> None:
         for v in vectors_of("uri", False):

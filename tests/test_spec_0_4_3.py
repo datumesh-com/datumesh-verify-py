@@ -132,7 +132,7 @@ class ForeignUnavailableTest(unittest.TestCase):
         return check_envelope(status, json.dumps(body), env_keys(ENV_KEYS), REQ)
 
     def test_code(self) -> None:
-        self.assertEqual(datumesh.ERROR_CODES[48], "E_FOREIGN_UNAVAILABLE")  # last of spec-0.4.3; spec-0.5.0 appends after it
+        self.assertEqual(datumesh.ERROR_CODES[51], "E_FOREIGN_UNAVAILABLE")  # last of spec-0.4.3 (48 then; spec-0.7.3 puts 3 codes before it, after E_CANON_DATE); spec-0.5.0 appends after it
         self.assertEqual(datumesh.FOREIGN_DETAILS, ("offline", "network", "dns", "tls", "timeout", "refused"))
         self.assertNotIn("E_FOREIGN_UNAVAILABLE", datumesh.SUCCESS_CODES)
 

@@ -18,10 +18,10 @@ LINEAGE = next(v for v in vectors_of("receipt", True) if v["id"] == "receipt/com
 
 class ApiTest(unittest.TestCase):
     def test_constants(self) -> None:
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.1")
-        self.assertEqual(datumesh.__version__, "0.7.1")
-        self.assertEqual(len(datumesh.ERROR_CODES), 68)  # 14 new in spec-0.5.0, 2 in spec-0.6.0, 3 in spec-0.7.1 (10.2)
-        self.assertEqual(len(set(datumesh.ERROR_CODES)), 68)
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.3")
+        self.assertEqual(datumesh.__version__, "0.7.3")
+        self.assertEqual(len(datumesh.ERROR_CODES), 71)  # 14 new in spec-0.5.0, 2 in spec-0.6.0, 3 in spec-0.7.1, 3 in spec-0.7.3 (10.2)
+        self.assertEqual(len(set(datumesh.ERROR_CODES)), 71)
         for code in ("E_CANON_UNIT", "E_CANON_BLOB", "E_BLOB_MISMATCH", "E_ENVELOPE", "E_EVAL_UNAVAILABLE",
                      "E_SLICE_MEMBER", "E_INPUT_SUPERSEDED"):
             self.assertIn(code, datumesh.ERROR_CODES)

@@ -49,7 +49,8 @@ S = {"type": "string", "valid": False}
 class EmbeddedListTest(unittest.TestCase):
     def test_embedded_copy_equals_units_md(self) -> None:
         blocks = units_md_blocks()
-        self.assertEqual(sorted(blocks), ["units-currency", "units-physical", "units-ratio"])
+        self.assertEqual(sorted(blocks), ["units-currency", "units-fixed", "units-physical", "units-ratio", "units-si",
+                                          "units-time", "units-tonne"])  # spec-0.7.3: four more blocks
         self.assertEqual(_units.CURRENCIES, frozenset(blocks["units-currency"]))
         self.assertEqual(_units.LITERALS, frozenset(sum(blocks.values(), [])))
         self.assertEqual(len(blocks["units-currency"]), len(set(blocks["units-currency"])))
@@ -108,12 +109,12 @@ class DescriptorUnitTest(unittest.TestCase):
     NEAR_MISSES = [
         # case changes
         "eur", "Eur", "usd", "DEGC", "degc", "KWH", "kwh", "Kwh", "PERCENT", "Percent", "COUNT", "BP", "Bp", "M", "KG",
-        "S", "a", "k", "MOL", "CD", "w", "M/S",
+        "S", "hz", "k", "MOL", "CD", "w", "M/S",
         # added whitespace
         " EUR", "EUR ", "E UR", "\tEUR", "EUR\n", " 1", "1 ", "deg C", "m / s", " EUR",
         # other spellings and non-units
-        "°C", "℃", "C", "degF", "USD/EUR", "EUR/USD", "m/s2", "W/m\u00b2", "W/m^2", "KM/H", "Km/h", "kph",
-        "Mm", "MM", "hpa", "HPa", "mbar", "per mille", "\u2030", "1.0", "01", "%", "per cent", "",
+        "°C", "℃", "Cel", "degF", "USD/EUR", "EUR/USD", "m/s2", "W/m\u00b2", "W/m^2", "KM/H", "Km/h", "kph",
+        "mM", "MM", "hpa", "HPa", "mbar", "per mille", "\u2030", "1.0", "01", "%", "per cent", "",
         "XXX", "ABC", "dollars", "index", "index:", "kWh ", "k‍Wh",
     ]
 
@@ -228,7 +229,7 @@ class ResolutionTest(unittest.TestCase):
                 got = unit_code(obj["descriptor"], obj["cell"])
                 self.assertEqual(got, v["unit"] if v["valid"] else v["error"])
                 n += 1
-        self.assertEqual(n, 44)  # spec-0.6.2: 31 new (13 valid, 18 invalid)
+        self.assertEqual(n, 51)  # spec-0.6.2: 31 new (13 valid, 18 invalid); spec-0.7.3: 7 more
 
     def test_resolution_cases(self) -> None:
         # Codes and results confirmed against the reference tool (see DEFECTS.md for the unstated rules).

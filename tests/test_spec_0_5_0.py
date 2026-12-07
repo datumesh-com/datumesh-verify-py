@@ -314,8 +314,8 @@ class CodesTest(unittest.TestCase):
         # spec-0.7.1 appends three after them (E_LISTED_ELSEWHERE, E_FILES_DOC, E_KEY_NOT_HELD)
         self.assertEqual(codes[i + 1 + len(NEW_CODES):i + 3 + len(NEW_CODES)],
                          ("E_WHATIF_UNSUPPORTED", "E_WHATIF_NO_SOLUTION"))
-        self.assertEqual(len(codes), 68)
-        self.assertEqual(len(set(codes)), 68)
+        self.assertEqual(len(codes), 71)  # spec-0.7.3: three more, after E_CANON_DATE (10.2)
+        self.assertEqual(len(set(codes)), 71)
 
     def test_codes_are_the_table_of_10_2(self) -> None:
         import re
@@ -2012,8 +2012,8 @@ class VectorsThroughTheApiTest(unittest.TestCase):
 
 class ApiSurfaceTest(unittest.TestCase):
     def test_version(self) -> None:
-        self.assertEqual(datumesh.__version__, "0.7.1")  # spec-0.7.1 bumped it (0.7.0 before)
-        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.1")
+        self.assertEqual(datumesh.__version__, "0.7.3")  # spec-0.7.3 bumped it (0.7.1 before, 0.7.0 before that)
+        self.assertEqual(datumesh.SPEC_VERSION, "spec-0.7.3")
 
     def test_public_names(self) -> None:
         names = ("DescribeResult", "FunctionDefinition", "ClassDefinition", "KEY_NORMALISATIONS", "RESOLUTION_KINDS",
