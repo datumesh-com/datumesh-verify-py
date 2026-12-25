@@ -79,6 +79,9 @@ FILES_KINDS = ("files", "files-bindings", "files-versions", "files-members", "ca
 #: spec-0.7.1 (S8, 5.6): the body of the reference mesh's convenience routes (E_KEY_NOT_HELD), checked by
 #: tools/files.py; carried by no protocol envelope: skipped.
 CONVENIENCE_KINDS = ("key-not-held",)
+#: The class layer (16.3, provisional): a subclass whose methods are formulas, rebuilt for the class; the reference
+#: tool tools/subclass.py checks it, as formulas are evaluated there: skipped.
+CLASS_LAYER_KINDS = ("subclass",)
 #: Every kind this runner skips, with the reason it is skipped (the line written for it says the kind).
 SKIP_REASONS = {
     **{k: "a formula evaluator's kind (SPEC 11, 15): this library evaluates no function" for k in FORMULA_KINDS},
@@ -86,6 +89,8 @@ SKIP_REASONS = {
           "verifier library" for k in FILES_KINDS},
     **{k: "a convenience route's body (SPEC 5.6, D132): checked by the reference checker tools/files.py; carried by "
           "no protocol envelope" for k in CONVENIENCE_KINDS},
+    **{k: "a subclass with formula methods (SPEC 16.3, the class layer): checked by the reference tool "
+          "tools/subclass.py; this library evaluates no formula" for k in CLASS_LAYER_KINDS},
 }
 
 
@@ -222,7 +227,8 @@ def run_vector(v: Dict[str, Any]) -> Dict[str, Any]:
         elif kind == "class":  # spec-0.5.0: define with flattening (16.2); input the descriptor as written
             env = v.get("env") or {}
             res = datumesh.define_class(v["name"], v["input"], functions=env.get("functions") or [],
-                                        classes=env.get("classes") or [], definer=env["definer"])
+                                        classes=env.get("classes") or [], definer=env.get("definer"),
+                                        generated=env.get("generated") or [])
             out.update(flattened=res.canonical.decode("utf-8"), class_hash=res.class_hash)
         elif kind == "normalisation":  # spec-0.5.0 (16.4): no output, an error when not canonical
             datumesh.check_key_normalisation(v["rule"], v["text"])

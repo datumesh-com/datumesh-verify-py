@@ -128,7 +128,7 @@ def _signature_structure(v: Any, path: str) -> None:
 
 
 #: The members a declaration may have since spec-0.5.0 (7): ``classes``, ``default`` and ``key_normalisation``.
-ARG_OPTIONAL_SINCE_0_5_0 = ("classes", "default", "key_normalisation")
+ARG_OPTIONAL_SINCE_0_5_0 = ("classes", "default", "key_normalisation", "view")
 
 
 def _literal_default(decl: Dict[str, Any], path: str) -> None:
@@ -154,7 +154,8 @@ def _declaration_structure_0_5_0(decl: Dict[str, Any], path: str) -> None:
     """The shapes of spec-0.5.0's declaration members (7): ``classes`` an array of strings; ``default`` the string
     ``"asof"`` or (spec-0.7.0, K13) a literal default, a lexical value of the type as a JSON string; ``key_normalisation``
     a rule of 16.4 other than ``none`` (absent means ``none``, so ``"none"`` is E_SCHEMA). Their types and places are
-    checked as canonical form, after the structure of the whole."""
+    checked as canonical form, after the structure of the whole. ``view`` (the class layer, provisional): only the value
+    ``true``."""
     if "classes" in decl:
         _string_array_structure(decl["classes"], _child(path, "classes"))
     if "default" in decl:
@@ -162,6 +163,8 @@ def _declaration_structure_0_5_0(decl: Dict[str, Any], path: str) -> None:
             fail("E_SCHEMA", 'a default is a lexical value as a JSON string, or "asof"', _child(path, "default"))
         if decl["default"] != "asof":
             _literal_default(decl, path)
+    if "view" in decl and decl["view"] is not True:  # the class layer (7, provisional): true or absent
+        fail("E_SCHEMA", "view is true or absent", _child(path, "view"))
     if "key_normalisation" in decl:
         rule = decl["key_normalisation"]
         if not isinstance(rule, str) or rule not in lx.KEY_RULES:

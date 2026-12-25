@@ -53,7 +53,10 @@ SLICE_MEMBER = "E_SLICE_MEMBER"
 CYCLE_FIXES: Tuple[str, ...] = ("asof", "lag", "step", "solver")
 #: A page of the slice endpoint (SPEC 5.6, spec-0.4.2): an ``ok`` with these members instead.
 PAGE_MEMBERS: Tuple[Tuple[str, ...], Tuple[str, ...]] = (("members", "slice"),
-                                                         ("next", "fn_hash") + SHORT_CALL_MEMBERS)
+                                                         ("next", "fn_hash", "omitted") + SHORT_CALL_MEMBERS)
+#: The code of a slice endpoint's ``bad_request`` for a slice of a computed function whose cells cannot be listed
+#: (5.6, the class layer, provisional): a formula code (15.11), so not in ``ERROR_CODES``; it may carry ``detail``.
+UNBOUNDED = "E_FORMULA_UNBOUNDED"
 #: Codes a bad_request may carry: the codes parse can raise (SPEC 5.4, 5.5), E_CANON_HEX (a pin) and
 #: E_SLICE_AT_CELL since spec-0.4.2, E_SHORT_ID_AMBIGUOUS since spec-0.5.0 (16.8), and since spec-0.5.0 (5.8, 10.2)
 #: E_KEY_NORMALISATION and E_KEY_ENCODING for a call's key, and since spec-0.7.3 (5.5, 3.8, 3.9) E_CANON_INTEGER,
@@ -233,6 +236,35 @@ def _seconds(v: Any, text: Optional[str], path: str) -> None:
         _bad("an integer member is written 0 or [1-9][0-9]*: no sign, fraction or exponent", path)
     if len(text) > 16 or int(text) > MAX_SECONDS:
         _bad(f"at most {MAX_SECONDS} seconds", path)
+
+
+def _omitted(v: Any, tree: Any, path: str) -> None:
+    """A page's ``omitted`` (5.6, the class layer, provisional): exactly ``count`` and ``reasons``; each reason a code
+    of 10.2, a fault or an outcome that carries no receipt, with a count of at least 1; ``count`` the sum of the reasons,
+    at least 1 (``omitted`` is absent when nothing was left out). ``tree`` holds the numbers' source text."""
+    if not isinstance(v, dict) or set(v) != {"count", "reasons"} or not isinstance(v["reasons"], dict):
+        _bad("omitted has exactly count and reasons, an object", path)
+    t = tree if isinstance(tree, dict) else {}
+    total = 0
+    for k in sorted(v["reasons"]):
+        known = k in ERROR_CODES or k in FAULT_CODES or (k in OUTCOMES and k not in ("ok", "stale", "scenario"))
+        if not known:
+            _bad(f"{k!r} is not a code or an outcome a cell left out can have", f"{path}.reasons")
+        total += _whole(v["reasons"][k], (t.get("reasons") or {}).get(k) if isinstance(t.get("reasons"), dict) else None,
+                        f"{path}.reasons.{k}")
+    n = _whole(v["count"], t.get("count"), f"{path}.count")
+    if n != total:
+        _bad("count is the sum of the reasons", f"{path}.count")
+
+
+def _whole(v: Any, text: Optional[str], path: str) -> int:
+    """An integer of at least 1 and at most 2^53 - 1, written 0 or [1-9][0-9]* (5.5), as its source text says."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or text is None or not _INTEGER.fullmatch(str(text)):
+        _bad("a whole number of at least 1, written without sign, fraction or exponent", path)
+    n = int(str(text))
+    if n < 1 or n > MAX_SECONDS:
+        _bad(f"from 1 to {MAX_SECONDS}", path)
+    return n
 
 
 def _quote(q: Any, path: str) -> None:
@@ -422,7 +454,7 @@ def _listed_name(name: Any, mesh: Any, path: str) -> None:
 
 
 def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, member: bool = False,
-             mesh: Optional[str] = None, solve: bool = False) -> Dict[str, Any]:
+             mesh: Optional[str] = None, solve: bool = False, tree: Any = None) -> Dict[str, Any]:
     """Step 2: the members against the table and rules of SPEC 5.5 (and 5.6 at the slice endpoint, where
     ``ok`` is a page; ``member``: a page's member, an ``ok`` or ``stale`` envelope). ``numbers`` holds the
     source text of the top-level members that are JSON numbers. ``solve``: the request had solve (spec-0.6.0, 5.9)."""
@@ -441,7 +473,8 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         required, optional = PAGE_MEMBERS
     else:
         _, required, optional = OUTCOMES[outcome]
-    allowed = {"outcome", *required, *optional}
+    unbounded = at_slice and not member and outcome == "bad_request" and env.get("error") == UNBOUNDED
+    allowed = {"outcome", *required, *optional, *(("detail",) if unbounded else ())}
     for name in sorted(env):
         if name not in allowed:
             _bad(f"member {name!r} is not allowed with outcome {outcome!r}", f"{path}.{name}")
@@ -462,7 +495,7 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
                 _bad("a withdrawal in not_covered carries reason, and neither fault nor error", f"{path}.receipt")
         elif "reason" in env and ("fault" in env or "error" in env):
             _bad("a label's not_covered (16.7) carries reason alone, neither fault nor error", f"{path}.reason")
-    if (env.get("error") == FOREIGN) != ("detail" in env):  # spec-0.4.3
+    if not unbounded and (env.get("error") == FOREIGN) != ("detail" in env):  # spec-0.4.3
         _bad("detail is present exactly when error is E_FOREIGN_UNAVAILABLE", f"{path}.detail")
     if "cycle" in env and env.get("error") != "E_EVAL_UNAVAILABLE":  # spec-0.6.0 (15.12)
         _bad("cycle is present only with E_EVAL_UNAVAILABLE", f"{path}.cycle")
@@ -475,6 +508,15 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
         v, p = env[name], f"{path}.{name}"
         if name in ("age_seconds", "retry_after_seconds", "estimate_seconds"):
             _seconds(v, numbers.get(name), p)
+        elif name == "detail" and unbounded:  # 5.6: what to do, a string of at most 1024 bytes (3.5)
+            try:
+                if not isinstance(v, str):
+                    raise DatumeshError("E_CANON_STRING", "not a string")
+                lx.check_text(v, None, lx.LIMIT_STRING)
+            except DatumeshError as e:
+                _bad(f"detail is a string under the rules of SPEC 3.5 ({e.code})", p)
+        elif name == "omitted":
+            _omitted(v, tree.get("omitted") if isinstance(tree, dict) else None, p)
         elif name == "detail":
             if not isinstance(v, str) or v not in FOREIGN_DETAILS:
                 _bad(f"detail is one of {', '.join(FOREIGN_DETAILS)}", p)
@@ -482,6 +524,8 @@ def _members(env: Any, numbers: Dict[str, str], path: str, at_slice: bool, membe
             if outcome == "bad_request":
                 # spec-0.7.0 (5.9): a members override that is malformed, or a member not of its slice
                 allowed_codes = BAD_REQUEST_CODES | {"E_JOB_UNKNOWN", SLICE_MEMBER}
+                if at_slice and not member:  # 5.6, the class layer
+                    allowed_codes = allowed_codes | {UNBOUNDED}
                 if solve:  # spec-0.6.0 (5.9): a solve the mesh does not offer
                     allowed_codes = allowed_codes | {WHATIF_UNSUPPORTED}
             elif outcome == "not_covered":
@@ -825,7 +869,7 @@ def _check_parsed(status: Any, env_v: Any, tree: Any, sources: Tuple[_Source, ..
     ``batch_item`` (5.7): an item of a batch, where a scenario is never served (5.9)."""
     at_slice = req.kind == "slice"
     whatif = req.overrides is not None  # spec-0.6.0 (5.9)
-    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh, solve=req.solve is not None)
+    env = _members(env_v, numbers_of(tree), path, at_slice, mesh=req.mesh, solve=req.solve is not None, tree=tree)
     outcome = env["outcome"]
     page = at_slice and outcome == "ok"
     if page and not isinstance(env["members"], list):

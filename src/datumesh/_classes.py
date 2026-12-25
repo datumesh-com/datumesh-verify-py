@@ -25,6 +25,10 @@ OPTIONAL = ("extent", "final", "implements", "inverse", "lookup", "maps", "open"
 _MAP = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:[!-~]+")
 _PRINTABLE = re.compile(r"[!-~]+")
 _ARG_EXTENT_NAMES = ("exists", "keys")
+#: The members of a class's ``extent``: since the class layer (16.1, provisional) also ``from``, method names.
+_EXTENT_MEMBERS = ("exists", "keys", "from")
+#: The prefix of the method names reserved for the methods define makes for ``super`` (16.3, the class layer).
+RESERVED_PREFIX = "super_"
 _CLASS_KEY_TYPES = ("boolean", "date", "instant", "number", "string")
 
 
@@ -65,11 +69,14 @@ def _structure(v: Any, path: str) -> None:
         _model.require_string(v["lookup"], f"{path}.lookup", "lookup")
     if "extent" in v:
         ext = v["extent"]
-        if not isinstance(ext, dict) or not ext or not set(ext) <= set(_ARG_EXTENT_NAMES):
-            fail("E_SCHEMA", "extent has exists and keys (at least one), each a function hash",
-                 f"{path}.extent")
+        if not isinstance(ext, dict) or not ext or not set(ext) <= set(_EXTENT_MEMBERS):
+            fail("E_SCHEMA", "extent has exists, keys and from (at least one), each a function hash, or for from"
+                 " a non-empty array of method names", f"{path}.extent")
         for name in ext:
-            _model.require_string(ext[name], f"{path}.extent.{name}", name)
+            if name == "from":
+                _nonempty_strings(ext[name], f"{path}.extent.from")
+            else:
+                _model.require_string(ext[name], f"{path}.extent.{name}", name)
 
 
 def _string_map(v: Any, path: str) -> None:
@@ -165,7 +172,19 @@ def _canonical(v: Dict[str, Any], path: str, check_refs: bool) -> None:
         fail("E_CLASS_MEMBER", "lookup names a method of the class", f"{path}.lookup")
     if "extent" in v:
         for name in _model._sorted(v["extent"]):
-            lx.check_hex(v["extent"][name], 64, f"{path}.extent.{name}")
+            if name != "from":
+                lx.check_hex(v["extent"][name], 64, f"{path}.extent.{name}")
+        if "from" in v["extent"]:  # the class layer (16.1, provisional)
+            p = f"{path}.extent.from"
+            for m in v["extent"]["from"]:
+                lx.check_name(m, p)
+            _set_of(v["extent"]["from"], p)
+            if "keys" in v["extent"]:
+                fail("E_CLASS_MEMBER", "from and keys are two lists of the same objects", p)
+            if check_refs:  # a class with a parent may name an inherited method: define looks at the flattened ones
+                for m in v["extent"]["from"]:
+                    if m not in methods:
+                        fail("E_CLASS_MEMBER", f"from names a method of the class: {m!r}", p)
     if "implements" in v:
         for i, h in enumerate(v["implements"]):
             lx.check_hex(h, 64, f"{path}.implements[{i}]")
@@ -351,31 +370,38 @@ def _check_interface(iface: Dict[str, Any], ih: str, fns: Dict[str, Dict[str, An
 
 
 def define_class(name: str, descriptor: Any, *, functions: Iterable[Any] = (), classes: Iterable[Any] = (),
-                 definer: str) -> ClassDefinition:
+                 definer: Optional[str] = None, generated: Iterable[str] = ()) -> ClassDefinition:
     """Define a class (SPEC 16.2): check it, flatten it onto its parent, check the flattened descriptor, and return
     the flattened descriptor, its canonical bytes and its class hash.
 
     ``name``: the class name (a full name, 2.3). ``descriptor``: the descriptor as its author writes it, a parsed
     object or JSON text (strict, 6.1). ``functions``: the function descriptors the methods use (dicts or JSON text),
     found by their function hashes; ``classes``: the flattened descriptors of the parent and of any interface,
-    found by their class hashes. ``definer``: the namespace that defines the class (keyword, required).
+    found by their class hashes. ``definer``: the namespace that defines the class; without one (``None``) there is
+    no owner check. ``generated``: the names of the ``super_`` methods the caller made for this class (16.3, the class
+    layer, provisional); any other method name of the class as written beginning with ``super_`` is ``E_CLASS_MEMBER``.
 
     Raises :class:`DatumeshError` with the first failure of 16.2's order (the codes of 10.2). Misuse (a name, a
     definer or a descriptor of the wrong Python type) raises TypeError.
     """
     if not isinstance(name, str):
         raise TypeError(f"name must be a str, not {type(name).__name__}")
-    if not isinstance(definer, str):
+    if definer is not None and not isinstance(definer, str):
         raise TypeError(f"definer must be a str, not {type(definer).__name__}")
     # 1. the name, and its owner
     lx.check_function_name(name, "name")
-    if not _owned(name, definer):
+    if definer is not None and not _owned(name, definer):
         fail("E_CLASS_OWNER", f"{definer!r} defines classes under itself only", "name")
     # 2. the descriptor as written
     own = load(descriptor)
     if not isinstance(own, dict):
         fail("E_SCHEMA", "a class descriptor is an object", "$")
     validate_class(own, check_refs=False)
+    made = set(generated)
+    for m in _model._sorted(own["methods"]):  # 16.3: super_ names are define's own
+        if m.startswith(RESERVED_PREFIX) and m not in made:
+            fail("E_CLASS_MEMBER", f"{m!r}: names beginning with super_ are reserved for the methods define makes",
+                 f"methods.{m}")
     fns = _index_functions(functions)
     cls = _index_classes(classes)
     # 3. the parent, and inheritance
@@ -417,6 +443,15 @@ def define_class(name: str, descriptor: Any, *, functions: Iterable[Any] = (), c
             if h not in fns:
                 fail("E_CLASS_MEMBER", f"extent {key} has no function descriptor for its hash", f"extent.{key}")
             _check_extent(_valid_function(fns[h], "E_CLASS_MEMBER", f"extent {key}"), flat, key)
+    for m in flat.get("extent", {}).get("from", []):  # the class layer (16.1): the methods its list is made from
+        fn = fns.get(flat["methods"].get(m, ""))
+        if fn is None or m == flat.get("lookup"):
+            fail("E_CLASS_MEMBER", f"extent.from: {m!r} is a method of the class that is not the lookup", "extent.from")
+        sig = _valid_function(fn, "E_CLASS_MEMBER", f"extent.from {m!r}")["signature"]
+        if fn["code"]["lang"] != "stored" or sig.get("order") != flat["order"] \
+                or not all(_key_matches(flat["keys"][k], sig["args"][k]) for k in flat["order"]):
+            fail("E_CLASS_MEMBER", f"extent.from: {m!r} is a stored method that takes exactly the class keys",
+                 "extent.from")
     # 8. interfaces
     for ih in flat.get("implements", []):
         iface = cls.get(ih)
@@ -436,7 +471,9 @@ def _flatten(own: Dict[str, Any], parent: Optional[Dict[str, Any]]) -> Dict[str,
         return flat
     flat["keys"] = {**parent["keys"], **own["keys"]}
     flat["order"] = list(parent["order"]) + list(own["order"])
-    flat["methods"] = {**parent["methods"], **own["methods"]}
+    # The parent's super_ methods stay the parent's (16.3, the class layer): each class makes its own.
+    flat["methods"] = {**{m: h for m, h in parent["methods"].items() if not m.startswith(RESERVED_PREFIX)},
+                       **own["methods"]}
     flat["steward"] = own["steward"]
     flat["parent"] = own["parent"]
     for name in OPTIONAL:
