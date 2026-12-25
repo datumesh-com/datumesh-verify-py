@@ -442,7 +442,8 @@ class RunnerKindsTest(unittest.TestCase):
     def test_skip_reasons(self) -> None:
         mod = runner()
         reasons = mod.SKIP_REASONS
-        self.assertEqual(set(reasons), set(FORMULA_KINDS + FILES_KINDS + CONVENIENCE_KINDS))
+        # the class layer: an example of the kind `subclass` needs define, which a verifier does not have
+        self.assertEqual(set(reasons), set(FORMULA_KINDS + FILES_KINDS + CONVENIENCE_KINDS + ("subclass",)))
         for kind, reason in reasons.items():
             self.assertIsInstance(reason, str, kind)
             self.assertTrue(reason.strip(), kind)
