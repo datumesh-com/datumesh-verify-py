@@ -1,0 +1,65 @@
+{
+  "id": "receipt/layer-super-copy-computed",
+  "kind": "receipt",
+  "description": "class-layer: S/super_balance on 5 January, 240, the parent's text as S sees it: it cites S/balance of the day before and the parent's recorded move.",
+  "valid": true,
+  "input": "{\n  \"asof\": \"2026-02-01T00:00:00.000000Z\",\n  \"cell\": {\n    \"args\": {\n      \"account\": {\n        \"type\": \"string\",\n        \"value\": \"k\"\n      },\n      \"day\": {\n        \"type\": \"date\",\n        \"value\": \"2026-01-05\"\n      }\n    },\n    \"fn\": \"super_balance\",\n    \"fn_hash\": \"67b21246c2493d92567a2d40b0e0c9508058ecc4e99bee3881f957ca6b3c64d0\",\n    \"ns\": \"books.example.org/s\"\n  },\n  \"computed_by\": \"mesh.example.net#cd42547c321bfc08\",\n  \"inputs\": [\n    \"569f0d5aa1e7bcb2325c5be3c4283ad839c7368d1848a9996febaee38c640eda\",\n    \"b4755cb61b732700cc889bb70854c0ac5b25655d46f7a687a0f2651b260fcb6e\"\n  ],\n  \"issued\": \"2026-02-01T00:00:00.000000Z\",\n  \"licence\": \"CC0-1.0\",\n  \"proto\": \"datumesh/1\",\n  \"publisher\": \"books.example.org/s\",\n  \"summary\": \"Computed by the Datumesh formula reference evaluator.\",\n  \"tx\": \"2026-02-01T00:00:00.000000Z\",\n  \"type\": \"number\",\n  \"valid\": {},\n  \"value\": \"240\",\n  \"sig\": \"1777c4b2047eea9392e15e35de8edc17d1ef1015f582c6feff024aeb21baf4d12d1987d8c3ecf0c4276c2a8e7cb4155d3ace5a09826d3f695d0629430b59c10b\"\n}",
+  "keys": {
+    "books.example.org": {
+      "https": {
+        "status": 200,
+        "body": "{\n  \"host\": \"books.example.org\",\n  \"keys\": [\n    {\n      \"alg\": \"ed25519\",\n      \"id\": \"66f0b389a77d1eb0\",\n      \"public\": \"9e2f93983a5823cde650036cf124da420ea63ad676b905b32c308f3d9aec72c5\",\n      \"valid_from\": \"2020-01-01T00:00:00.000000Z\"\n    }\n  ],\n  \"proto\": \"datumesh/1\"\n}"
+      }
+    },
+    "mesh.example.net": {
+      "https": {
+        "status": 200,
+        "body": "{\n  \"host\": \"mesh.example.net\",\n  \"keys\": [\n    {\n      \"alg\": \"ed25519\",\n      \"id\": \"cd42547c321bfc08\",\n      \"public\": \"e6d9d1c7634ea284e533a84e5a2f35978a31fcbcae18bf490b790b516e4b8fb1\",\n      \"valid_from\": \"2020-01-01T00:00:00.000000Z\"\n    }\n  ],\n  \"proto\": \"datumesh/1\"\n}"
+      }
+    }
+  },
+  "recompute": {
+    "descriptor": {
+      "code": {
+        "body": "if day <= 2026-01-01 then books.example.org/p/moves(account: account, day: day) else books.example.org/s/balance(account: account, day: day - 1 d) + books.example.org/p/moves(account: account, day: day)\n",
+        "lang": "formula"
+      },
+      "inputs": [
+        "books.example.org/p/moves",
+        "books.example.org/s/balance"
+      ],
+      "signature": {
+        "args": {
+          "account": {
+            "type": "string",
+            "valid": false
+          },
+          "day": {
+            "type": "date",
+            "valid": false
+          }
+        },
+        "order": [
+          "account",
+          "day"
+        ],
+        "returns": {
+          "type": "number",
+          "unit": "1"
+        }
+      }
+    },
+    "inputs": {
+      "569f0d5aa1e7bcb2325c5be3c4283ad839c7368d1848a9996febaee38c640eda": "{\"asof\": \"2026-02-01T00:00:00.000000Z\", \"cell\": {\"args\": {\"account\": {\"type\": \"string\", \"value\": \"k\"}, \"day\": {\"type\": \"date\", \"value\": \"2026-01-04\"}}, \"fn\": \"balance\", \"fn_hash\": \"dfeee02623b1c3421dcba8d52589ed6bb375ceeef137e495019c6c9947a2a65f\", \"ns\": \"books.example.org/s\"}, \"computed_by\": \"mesh.example.net#cd42547c321bfc08\", \"inputs\": [\"a4819cce4de7e6948c8ed3fe77b1fafb3965dd538fe6b1698fdd24b2a1e9f783\"], \"issued\": \"2026-02-01T00:00:00.000000Z\", \"licence\": \"CC0-1.0\", \"proto\": \"datumesh/1\", \"publisher\": \"books.example.org/s\", \"summary\": \"Computed by the Datumesh formula reference evaluator.\", \"tx\": \"2026-02-01T00:00:00.000000Z\", \"type\": \"number\", \"valid\": {}, \"value\": \"200\", \"sig\": \"f0b43482eebe669928e3a4a910e7b2b8773823e7a46f62da73bd5a34810830b67cb34c2f6dbd82a59b9ef1d1f65d8118075034d5c8acd49745aeb8ab2a1eea00\"}",
+      "b4755cb61b732700cc889bb70854c0ac5b25655d46f7a687a0f2651b260fcb6e": "{\"asof\": \"2026-02-01T00:00:00.000000Z\", \"cell\": {\"args\": {\"account\": {\"type\": \"string\", \"value\": \"k\"}, \"day\": {\"type\": \"date\", \"value\": \"2026-01-05\"}}, \"fn\": \"moves\", \"fn_hash\": \"7b012ac0055100824a8b86acd63ceaa34e4c648c06b3b4f6d482b1ee103d4397\", \"ns\": \"books.example.org/p\"}, \"computed_by\": \"books.example.org#66f0b389a77d1eb0\", \"inputs\": [], \"issued\": \"2026-02-01T00:00:00.000000Z\", \"licence\": \"CC-BY-4.0\", \"proto\": \"datumesh/1\", \"publisher\": \"books.example.org/p\", \"summary\": \"A recorded value of moves.\", \"tx\": \"2026-02-01T00:00:00.000000Z\", \"type\": \"number\", \"valid\": {}, \"value\": \"40\", \"sig\": \"e95f7a83b25cce58e431f38a8410628f6a5b099204fe7c15566de41587d0364cb1fe57af79bbbad88ef9a99509a3e2a515e06d36db75a14f63f373e449a0480a\"}"
+    },
+    "value": {
+      "type": "number",
+      "value": "240"
+    }
+  },
+  "level": "recomputed",
+  "canonical": "{\"asof\":\"2026-02-01T00:00:00.000000Z\",\"cell\":{\"args\":{\"account\":{\"type\":\"string\",\"value\":\"k\"},\"day\":{\"type\":\"date\",\"value\":\"2026-01-05\"}},\"fn\":\"super_balance\",\"fn_hash\":\"67b21246c2493d92567a2d40b0e0c9508058ecc4e99bee3881f957ca6b3c64d0\",\"ns\":\"books.example.org/s\"},\"computed_by\":\"mesh.example.net#cd42547c321bfc08\",\"inputs\":[\"569f0d5aa1e7bcb2325c5be3c4283ad839c7368d1848a9996febaee38c640eda\",\"b4755cb61b732700cc889bb70854c0ac5b25655d46f7a687a0f2651b260fcb6e\"],\"issued\":\"2026-02-01T00:00:00.000000Z\",\"licence\":\"CC0-1.0\",\"proto\":\"datumesh/1\",\"publisher\":\"books.example.org/s\",\"summary\":\"Computed by the Datumesh formula reference evaluator.\",\"tx\":\"2026-02-01T00:00:00.000000Z\",\"type\":\"number\",\"valid\":{},\"value\":\"240\"}",
+  "sha256": "25b7bf46d25bfe17dc193d2ed0962d8c86b108e7796fb9153dc9e010a37ca869",
+  "sig": "1777c4b2047eea9392e15e35de8edc17d1ef1015f582c6feff024aeb21baf4d12d1987d8c3ecf0c4276c2a8e7cb4155d3ace5a09826d3f695d0629430b59c10b"
+}

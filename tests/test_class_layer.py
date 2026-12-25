@@ -625,5 +625,52 @@ class ReturnTypeTest(unittest.TestCase):
         self.assertEqual((res.ok, res.level), (True, "recomputed"))
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Receipts of figures worked out by a subclass's method with super in it (16.3): the verifier recomputes nothing of
+# the formula itself: step 7 of 10.1 compares the evaluator's figure and checks the inputs' receipts.
+
+class SuperReceiptTest(unittest.TestCase):
+    def verify(self, vid: str) -> Any:
+        v = fixture(vid)
+        return v, datumesh.verify(v["input"], env_keys(v["keys"]), recompute_of(v))
+
+    def test_s_balance_of_day_5_is_recomputed(self) -> None:
+        v, res = self.verify("receipt/layer-super-computed")
+        self.assertEqual((res.ok, res.code, res.level), (True, "OK", "recomputed"))
+        self.assertEqual(json.loads(v["input"])["value"], "250")
+        self.assertEqual(len(json.loads(v["input"])["inputs"]), 1)  # S/super_balance, by its receipt
+        self.assertEqual(res.hash, v["sha256"])
+
+    def test_the_parents_text_as_s_sees_it_is_recomputed_too(self) -> None:
+        v, res = self.verify("receipt/layer-super-copy-computed")
+        self.assertEqual((res.ok, res.code, res.level), (True, "OK", "recomputed"))
+        self.assertEqual(json.loads(v["input"])["value"], "240")
+        self.assertEqual(len(json.loads(v["input"])["inputs"]), 2)
+
+    def test_the_input_of_balance_is_the_receipt_of_super_balance(self) -> None:
+        a = fixture("receipt/layer-super-computed")
+        b = fixture("receipt/layer-super-copy-computed")
+        self.assertEqual(json.loads(b["input"])["cell"]["fn"], "super_balance")
+        self.assertEqual(json.loads(a["input"])["inputs"], [datumesh.receipt_hash(b["input"])])
+
+    def test_the_value_signed_again_with_260_is_refused_at_recomputation(self) -> None:
+        v, res = self.verify("invalid/receipt-layer-super-value-mismatch")
+        self.assertEqual(v["error"], "E_VALUE_MISMATCH")
+        self.assertEqual((res.ok, res.code), (False, "E_VALUE_MISMATCH"))
+        # signed, so without recomputation it verifies at level signed
+        plain = datumesh.verify(v["input"], env_keys(v["keys"]))
+        self.assertEqual((plain.ok, plain.level), (True, "signed"))
+
+    def test_the_runner_gives_the_vectors_expected_outputs(self) -> None:
+        run = runner().run_vector
+        for vid in ("receipt/layer-super-computed", "receipt/layer-super-copy-computed"):
+            v = fixture(vid)
+            got = run(v)
+            self.assertIsNone(got["error"], vid)
+            self.assertEqual((got["sha256"], got["level"]), (v["sha256"], "recomputed"), vid)
+        v = fixture("invalid/receipt-layer-super-value-mismatch")
+        self.assertEqual(run(v), {"id": v["id"], "error": "E_VALUE_MISMATCH"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,60 @@
+{
+  "id": "invalid/receipt-layer-super-value-mismatch",
+  "kind": "receipt",
+  "description": "class-layer: The receipt of S/balance on 5 January signed again with 260: its inputs give 250.",
+  "valid": false,
+  "input": "{\n  \"asof\": \"2026-02-01T00:00:00.000000Z\",\n  \"cell\": {\n    \"args\": {\n      \"account\": {\n        \"type\": \"string\",\n        \"value\": \"k\"\n      },\n      \"day\": {\n        \"type\": \"date\",\n        \"value\": \"2026-01-05\"\n      }\n    },\n    \"fn\": \"balance\",\n    \"fn_hash\": \"dfeee02623b1c3421dcba8d52589ed6bb375ceeef137e495019c6c9947a2a65f\",\n    \"ns\": \"books.example.org/s\"\n  },\n  \"computed_by\": \"mesh.example.net#cd42547c321bfc08\",\n  \"inputs\": [\n    \"25b7bf46d25bfe17dc193d2ed0962d8c86b108e7796fb9153dc9e010a37ca869\"\n  ],\n  \"issued\": \"2026-02-01T00:00:00.000000Z\",\n  \"licence\": \"CC0-1.0\",\n  \"proto\": \"datumesh/1\",\n  \"publisher\": \"books.example.org/s\",\n  \"summary\": \"Computed by the Datumesh formula reference evaluator.\",\n  \"tx\": \"2026-02-01T00:00:00.000000Z\",\n  \"type\": \"number\",\n  \"valid\": {},\n  \"value\": \"260\",\n  \"sig\": \"0ac8eb21c1932a88dfb330dec546a13755f633396e197fb1e72fef9ddf02dd4ac302e525c0475cb76b6d15068b85fc213d9577f7a34c581a1c20fedc545a4501\"\n}",
+  "keys": {
+    "books.example.org": {
+      "https": {
+        "status": 200,
+        "body": "{\n  \"host\": \"books.example.org\",\n  \"keys\": [\n    {\n      \"alg\": \"ed25519\",\n      \"id\": \"66f0b389a77d1eb0\",\n      \"public\": \"9e2f93983a5823cde650036cf124da420ea63ad676b905b32c308f3d9aec72c5\",\n      \"valid_from\": \"2020-01-01T00:00:00.000000Z\"\n    }\n  ],\n  \"proto\": \"datumesh/1\"\n}"
+      }
+    },
+    "mesh.example.net": {
+      "https": {
+        "status": 200,
+        "body": "{\n  \"host\": \"mesh.example.net\",\n  \"keys\": [\n    {\n      \"alg\": \"ed25519\",\n      \"id\": \"cd42547c321bfc08\",\n      \"public\": \"e6d9d1c7634ea284e533a84e5a2f35978a31fcbcae18bf490b790b516e4b8fb1\",\n      \"valid_from\": \"2020-01-01T00:00:00.000000Z\"\n    }\n  ],\n  \"proto\": \"datumesh/1\"\n}"
+      }
+    }
+  },
+  "recompute": {
+    "descriptor": {
+      "code": {
+        "body": "books.example.org/s/super_balance(account: account, day: day) + 10\n",
+        "lang": "formula"
+      },
+      "inputs": [
+        "books.example.org/s/super_balance"
+      ],
+      "signature": {
+        "args": {
+          "account": {
+            "type": "string",
+            "valid": false
+          },
+          "day": {
+            "type": "date",
+            "valid": false
+          }
+        },
+        "order": [
+          "account",
+          "day"
+        ],
+        "returns": {
+          "type": "number",
+          "unit": "1"
+        }
+      }
+    },
+    "inputs": {
+      "25b7bf46d25bfe17dc193d2ed0962d8c86b108e7796fb9153dc9e010a37ca869": "{\"asof\": \"2026-02-01T00:00:00.000000Z\", \"cell\": {\"args\": {\"account\": {\"type\": \"string\", \"value\": \"k\"}, \"day\": {\"type\": \"date\", \"value\": \"2026-01-05\"}}, \"fn\": \"super_balance\", \"fn_hash\": \"67b21246c2493d92567a2d40b0e0c9508058ecc4e99bee3881f957ca6b3c64d0\", \"ns\": \"books.example.org/s\"}, \"computed_by\": \"mesh.example.net#cd42547c321bfc08\", \"inputs\": [\"569f0d5aa1e7bcb2325c5be3c4283ad839c7368d1848a9996febaee38c640eda\", \"b4755cb61b732700cc889bb70854c0ac5b25655d46f7a687a0f2651b260fcb6e\"], \"issued\": \"2026-02-01T00:00:00.000000Z\", \"licence\": \"CC0-1.0\", \"proto\": \"datumesh/1\", \"publisher\": \"books.example.org/s\", \"summary\": \"Computed by the Datumesh formula reference evaluator.\", \"tx\": \"2026-02-01T00:00:00.000000Z\", \"type\": \"number\", \"valid\": {}, \"value\": \"240\", \"sig\": \"1777c4b2047eea9392e15e35de8edc17d1ef1015f582c6feff024aeb21baf4d12d1987d8c3ecf0c4276c2a8e7cb4155d3ace5a09826d3f695d0629430b59c10b\"}"
+    },
+    "value": {
+      "type": "number",
+      "value": "250"
+    }
+  },
+  "error": "E_VALUE_MISMATCH"
+}
